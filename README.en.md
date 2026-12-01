@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="src/assets/front-series-mark.svg" width="80" height="80" alt="Front-Series logo" />
+  <img src="src/assets/front-series-mark.svg" width="76" height="76" alt="Front-Series logo" />
   <h1>Front-Series</h1>
   <p><strong>A React workbench for real-world component and page composition</strong></p>
-  <p>Discover assets, tune props, compose responsive pages, and export a runnable frontend project.</p>
+  <p>Discover assets, tune props, compose responsive pages, and turn a design idea into a runnable, traceable frontend project.</p>
   <p>
     <a href="README.md">简体中文</a> ·
     <a href="README.en.md">English</a> ·
@@ -17,31 +17,97 @@
   </p>
 </div>
 
-> **Front-Series is independently developed and maintained.** It is not an official React Bits product and is not a branch intended for upstream changes. Some components and motion assets are adapted from public React Bits works; each relevant entry retains its source, version, and license metadata.
+> **Independent product statement:** Front-Series is independently developed and maintained. It is not an official React Bits product and is not a branch intended for upstream changes. Some public React Bits works are used as traceable source assets; relevant entries retain source, revision, fingerprint, and license metadata.
 
-## Product thesis
+## What is Front-Series?
 
-Front-Series focuses on the part of frontend work that usually creates the most context switching: moving between component inspiration, prop tuning, responsive layout, page composition, and runnable code.
-
-It turns those steps into one traceable workflow:
+Front-Series brings several routinely fragmented frontend tasks into one verifiable workflow:
 
 ```text
-Discover assets → Configure assets → Create pages → Edit semantic layouts → Bind implementations → Preview → Export
+Discover assets → Configure props → Create pages → Edit responsive semantic layouts → Bind implementations → Preview assembly → Export
 ```
 
-This is more than a screenshot gallery. It is a local-first React workbench for editing, saving, previewing, and exporting composed page results.
+It is not only a screenshot gallery, and it is not a single-page editor that couples layout and implementation. It is a **local-first React page-composition workbench**: layouts can be designed independently, components can be configured and reused, and only validated bindings enter the final assembly.
+
+### Project snapshot
+
+| Item             | Current implementation                                                           |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Product shape    | Local-first React component and page-composition workbench                       |
+| Main entry       | `/asset-wizard`                                                                  |
+| Frontend stack   | React 19 · React Router 7 · Vite 8                                               |
+| Runtime          | Node.js 22.21.0+ · npm · a modern browser                                        |
+| Local services   | Standalone workbench service, optional SQLite sync, and read-only sharing        |
+| Delivery formats | Workbench JSON / ZIP projects and runnable React exports                         |
+| Quality gates    | Unit tests, service tests, builds, documentation checks, and Chromium acceptance |
+
+## Why it exists
+
+A component catalogue can answer “can I find something attractive?”, but a real project still needs to answer: how should its props be locked? Which page owns it? How should desktop, tablet, and mobile layouts diverge? Is the final binding actually renderable? How can another developer continue the work?
+
+Front-Series makes those decisions explicit while preserving a few important boundaries:
+
+- **Separate catalogue, layout, and implementation**: saving an asset does not create a page or silently change layout state.
+- **Layout before implementation**: the canvas uses semantic slots, so structure can be designed before choosing a concrete component.
+- **Auditable bindings**: each slot can keep multiple plans; final assembly uses only the latest saved, renderable plan and never falls back to an older plan.
+- **Independent responsive editing**: desktop, tablet, and mobile positions are stored separately while component bindings remain shared.
+- **Traceable provenance**: external assets retain source URLs, revisions, integrity data, and license status.
+- **Local first**: exploration, editing, backup, and export work without an account; accounts, SQLite, and read-only sharing are optional services.
+
+## Core workflow
+
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>What you do</th>
+      <th>Output</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>01 · Discover</strong></td>
+      <td>Search, filter, and paginate through component and motion assets while checking provenance and licensing.</td>
+      <td>Candidate assets</td>
+    </tr>
+    <tr>
+      <td><strong>02 · Configure</strong></td>
+      <td>Preview supported components through real adapters, then configure and lock reusable props.</td>
+      <td>Component / motion assets</td>
+    </tr>
+    <tr>
+      <td><strong>03 · Compose</strong></td>
+      <td>Create multiple pages, build semantic slots, and edit each of the three responsive breakpoints.</td>
+      <td>Responsive semantic layout</td>
+    </tr>
+    <tr>
+      <td><strong>04 · Bind</strong></td>
+      <td>Explicitly bind saved assets to slots and keep multiple compatible plans when needed.</td>
+      <td>Validated assembly plan</td>
+    </tr>
+    <tr>
+      <td><strong>05 · Preview</strong></td>
+      <td>Render real components only during final assembly; missing renderable bindings remain explanatory placeholders.</td>
+      <td>Reviewable page preview</td>
+    </tr>
+    <tr>
+      <td><strong>06 · Export</strong></td>
+      <td>Export a workbench backup, asset records, layout data, and a runnable React assembly project.</td>
+      <td>Continueable delivery package</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Highlights
 
 - **Asset catalogue**: Search, filter, favorite, and paginate through components and motion assets.
-- **Real previews**: Render supported assets through local adapters and explain why an asset is not previewable when it is not.
-- **Multi-page canvas**: Build pages from semantic slots with independent desktop, tablet, and mobile layouts.
-- **Explicit bindings**: Bind page slots to component assets without coupling layout state to implementation details.
+- **Real previews**: Render supported entries through local adapters and explain why an unsupported entry cannot be previewed.
 - **Nine editable examples**: Start from curated compositions that demonstrate the workflow and responsive behavior.
-- **Import and export**: Move workbench JSON/ZIP projects between machines or continue development in a generated project; journals are compressed when useful so undo and recovery keep the full edit history.
-- **Reliable drafts**: Keep drafts in the browser by default; if persistence fails, the current session stays editable and exposes full JSON/ZIP backup actions. Accounts, SQLite sync, and read-only sharing are optional.
-- **On-demand loading**: Keep the project dashboard lean; load the full editor, asset registry, responsive canvas, account panel, and import flow only when used.
-- **Verifiable delivery**: Ship with lint, documentation, service, workbench, build, and browser-acceptance checks.
+- **Import and export**: Move JSON/ZIP workbench projects between machines; exported records retain layouts, assemblies, install plans, provenance, and licensing data.
+- **Reliable drafts**: Keep drafts in the browser by default; if persistence fails, the current session stays editable and exposes a complete backup path.
+- **On-demand loading**: Load the project dashboard, full editor, registry, responsive canvas, import flow, and account panel at the point of use.
+- **History safeguards**: Undo, redo, and restore share a checksummed journal replay path; at 50,000 entries, new edits pause until undo frees capacity instead of silently dropping history.
+- **Optional services**: Development can use the local Git history helper; account, SQLite sync, and read-only sharing remain optional to the local-first workflow.
 
 ## Preview
 
@@ -68,7 +134,11 @@ This is more than a screenshot gallery. It is a local-first React workbench for 
   </tbody>
 </table>
 
-More breakpoints and workflow previews: [component gallery](docs/workbench-gallery/components-tablet.png) · [examples on tablet](docs/workbench-gallery/examples-nine-tablet.png) · [examples on phone](docs/workbench-gallery/examples-nine-phone.png) · [examples at 320px](docs/workbench-gallery/examples-nine-320.png) · [project setup](docs/workbench-gallery/project-setup.png) · [semantic canvas on phone](docs/workbench-gallery/project-canvas-phone.png) · [read-only share](docs/workbench-gallery/shared-preview-phone.png)
+More breakpoints and workflow previews:
+
+- [Component gallery on tablet](docs/workbench-gallery/components-tablet.png) · [Component gallery on phone](docs/workbench-gallery/components-phone.png)
+- [Nine examples on tablet](docs/workbench-gallery/examples-nine-tablet.png) · [Nine examples on phone](docs/workbench-gallery/examples-nine-phone.png) · [Nine examples at 320px](docs/workbench-gallery/examples-nine-320.png)
+- [Project setup](docs/workbench-gallery/project-setup.png) · [Semantic canvas on phone](docs/workbench-gallery/project-canvas-phone.png) · [Read-only share on phone](docs/workbench-gallery/shared-preview-phone.png)
 
 ## Quick start
 
@@ -77,9 +147,11 @@ More breakpoints and workflow previews: [component gallery](docs/workbench-galle
 - Node.js **22.21.0 or newer**
 - npm
 - A modern JavaScript-capable browser
-- Chrome or Chromium for browser-based end-to-end checks
+- Chrome or Chromium for browser acceptance checks
 
-### Install and run the workbench
+### Run the standalone workbench
+
+This is the closest path to the real user experience: build the dedicated workbench bundle, then start the local service.
 
 ```bash
 git clone https://github.com/Asunainlove/Front-Series.git
@@ -102,29 +174,51 @@ The URL will look similar to:
 http://127.0.0.1:<port>/asset-wizard
 ```
 
-`npm start` runs the standalone workbench service. Run `npm run build:workspace` before the first start because it generates the production workbench bundle.
+> `npm start` does not build the workbench automatically. Run `npm run build:workspace` before the first start and after source changes.
 
-### Development mode
+### Development mode (Vite hot reload)
 
-Use Vite with hot reload while editing:
+Use this while iterating on UI, state models, or asset adapters:
 
 ```bash
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal and append `/asset-wizard`. Development mode also starts the local registry watcher, which is useful when iterating on UI, state models, or asset adapters.
+Open the Vite URL printed in the terminal and append `/asset-wizard`. Development mode also starts the local registry watcher.
 
 ### LAN preview
 
-On a trusted private Wi-Fi network, use:
+On a trusted private Wi-Fi network, build first and then enable LAN listening:
 
 ```bash
+npm run build:workspace
 npm run start:lan
 ```
 
-For phone access, configure `WORKSPACE_SHARE_ORIGIN` as described in the Chinese README. Public deployments must use an HTTPS reverse proxy and set `WORKSPACE_COOKIE_SECURE=true` and `WORKSPACE_TRUST_PROXY=true` correctly.
+LAN mode uses plain HTTP and is intended only for trusted networks. For phone sharing, configure `WORKSPACE_SHARE_ORIGIN` for your deployment. Public deployments must use an HTTPS reverse proxy and set `WORKSPACE_COOKIE_SECURE=true` and `WORKSPACE_TRUST_PROXY=true` correctly.
 
-## Architecture
+### First-session checklist
+
+1. Open **Asset Wizard** and create a project or choose a built-in example.
+2. Search component and motion candidates, then inspect real previews and provenance.
+3. Save reusable assets before entering the page stage and creating semantic layouts.
+4. Adjust desktop, tablet, and mobile positions independently, then explicitly bind an implementation from the context menu.
+5. Open final assembly preview and export a JSON/ZIP backup or a React project.
+
+## What gets exported?
+
+Front-Series exports more than a screenshot: it produces artifacts that can be reviewed and continued by another developer.
+
+- **Workbench JSON / ZIP**: project state, pages, breakpoint layouts, asset libraries, binding plans, and version information.
+- **Component / animation libraries**: public source URLs, implementation variants, props, dependencies, and license metadata.
+- **Layout library**: semantic layout and breakpoint rules separated from concrete implementations.
+- **Assembly plan**: explicit slot-to-component and slot-to-motion mappings with compatibility information.
+- **Runnable React app**: an independent Vite + React project and install plan for continued development.
+- **AI brief / prompts / asset records**: context for handoff, review, and later automation.
+
+External assets are primarily referenced through official registry links, so installing and running an exported application may require network access. Always follow the item-level license metadata for use and redistribution.
+
+## Workbench architecture
 
 ```text
 React Router
@@ -133,75 +227,74 @@ React Router
             ├── Open/create project → WorkbenchEditor (loaded on demand)
             │   ├── model + registry + asset configuration
             │   ├── Page layout → responsive Canvas (loaded at the layout stage)
-            │   └── Validate bindings → live preview → React project export
+            │   └── Validate bindings → final assembly preview → React project export
             ├── Import project → import/recovery module (loaded on click)
             └── Account entry → account panel (loaded on click) → optional SQLite sync and read-only sharing
 ```
 
-The dashboard does not preload the full asset registry, editor, or Canvas. Browser E2E tests guard these initial-request boundaries.
+The dashboard does not preload the full asset registry, editor, or Canvas. Browser E2E tests guard those initial-request boundaries. Heavy WebGL/Canvas implementations load only when the relevant asset actually enters preview or an exported page.
 
-The design principles are:
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete data flow, module boundaries, and service boundaries.
 
-1. **Separate catalogue, layout, and implementation**: saving an asset does not create a page or binding automatically.
-2. **Use abstract slots for layout**: page structure can be edited before choosing an implementation.
-3. **Validate bindings before assembly**: only the latest renderable binding is used in the final composition.
-4. **Local first, services optional**: exploration, editing, and export work without an account.
-5. **Keep provenance visible**: external assets retain source revision, fingerprint, and license status.
+## Quality and verification
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete data flow and service boundaries.
+Useful local checks:
+
+```bash
+# Code and documentation
+npm run lint
+npm run format:check
+npm run docs:check
+npm run audit:security
+
+# Workbench and optional services
+npm run test:workbench
+npm run test:local-git-service
+npm run test:workspace-service
+
+# Builds
+npm run build:workspace
+npm run build
+```
+
+When Chrome/Chromium is available, you can also run:
+
+```bash
+npm run test:workbench:e2e
+npm run test:workbench:account
+npm run test:router:e2e
+npm run test:workbench:preview -- dist-workspace
+npm run test:site:production:e2e -- dist
+```
+
+GitHub Actions runs dependency auditing, documentation and formatting checks, repository linting, service and workbench tests, the standalone workbench build, the full site build, and browser acceptance. Set `WORKBENCH_CHROME` to point the browser checks at a local Chrome or Chromium binary.
 
 ## Repository layout
 
 ```text
 src/tools/asset-wizard/   Workbench UI, catalogue, state, canvas, import/export
-workspace-service/        Optional account, SQLite sync, and sharing API
+workspace-service/        Optional account, SQLite sync, and read-only sharing API
 local-git-service/        Local project history service for development
 scripts/                  Registry, build, media, and acceptance tooling
 docs/workbench-gallery/   Screenshots used in the README
 public/r/                 Generated component registry entries
 ```
 
-## Useful commands
-
-```bash
-# Local development
-npm run dev
-
-# Build and run the standalone workbench
-npm run build:workspace
-npm start
-
-# Quality and security checks
-npm run lint
-npm run format:check
-npm run audit:security
-npm run docs:check
-
-# Workbench and service tests
-npm run test:workbench
-npm run test:local-git-service
-npm run test:workspace-service
-
-# Build the complete site
-npm run build
-```
-
-The full CI workflow also covers component documentation, SEO, sound, media, routing, and Chrome acceptance. Set `WORKBENCH_CHROME` to point browser checks at a local Chrome or Chromium binary.
-
 ## Data, security, and deployment boundaries
 
 - Local drafts are stored in the current browser by default.
 - When accounts and sharing are enabled, user data is stored in SQLite on the machine running the service. The default path is `~/.front-series/workspace.sqlite`.
 - LAN sharing is intended for trusted networks; do not share sensitive projects over public or untrusted Wi-Fi.
-- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB, expanded project journals to 50,000 entries, the combined component/animation libraries to 12,000 entries, and migration reports to 2,000 displayed changes. Journals use a checksummed compressed envelope when useful, and malformed or oversized files are rejected before replay. When editing reaches 50,000 journal entries, the workbench pauses new changes until an undo frees space instead of silently dropping history.
+- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB; expanded project journals to 50,000 entries; the combined component/animation libraries to 12,000 entries; and migration reports to 2,000 displayed changes.
+- Journals use a checksummed compressed envelope when useful; malformed or oversized files are rejected before replay. At 50,000 journal entries, new edits pause until undo frees capacity instead of silently dropping history.
 - For public deployment, use an HTTPS reverse proxy and forward traffic only to the loopback-bound workspace service.
 - Report vulnerabilities privately through the [Security Advisory](https://github.com/Asunainlove/Front-Series/security/advisories/new) flow.
 
-## Project status
+## Project status and roadmap
 
-Front-Series currently focuses on local-first asset discovery, page composition, and runnable project export. Planned directions include:
+Front-Series currently focuses on local-first asset discovery, responsive page composition, and runnable project export. Planned directions include:
 
-- Expanding the set of assets with direct local previews.
+- Expanding the set of components and motion assets with direct local previews.
 - Improving cross-project asset reuse, versioning, and migration.
 - Adding richer team collaboration, comments, and review workflows.
 - Providing more export targets and deployment templates.
@@ -210,7 +303,7 @@ Front-Series currently focuses on local-first asset discovery, page composition,
 
 - The Front-Series product name, brand, workbench workflow, and new project code are maintained independently in this repository.
 - Some components and motion assets are adapted from public React Bits works, with source, revision, and license metadata retained in the workbench records.
-- `LICENSE.md` contains the upstream React Bits MIT + Commons Clause license text; it does not mean every third-party asset in this repository uses the same terms.
+- `LICENSE.md` retains the upstream React Bits MIT + Commons Clause license text; it does not mean every third-party asset in this repository uses the same terms.
 - Check the relevant file, registry entry, and upstream license before using or redistributing a specific asset.
 
 ## Contributing
