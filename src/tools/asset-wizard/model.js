@@ -425,8 +425,16 @@ export function restore(raw) {
     const saved = library.get(command.id);
     return saved?.sourceId === command.sourceId ? { ...command, sourceSnapshot: sourceSnapshotFor(saved) } : command;
   });
-  let state = initial(data.schemaVersion);
-  let pageIds = new Set();
+  const state = replayJournal(journal, data.schemaVersion);
+  return { state, journal };
+}
+
+// Replay into a private state so long page-creation histories don't copy the page array per command.
+export function replayJournal(journal, schemaVersion = VERSION) {
+  if (!Array.isArray(journal) || journal.length > MAX_REPLAY_ENTRIES || ![1, VERSION].includes(schemaVersion))
+    throw Error('无法识别项目版本或历史格式；原文件未更改');
+  let state = initial(schemaVersion);
+  const pageIds = new Set();
   for (let index = 0; index < journal.length; index++) {
     const a = journal[index];
     let next;
@@ -434,7 +442,6 @@ export function restore(raw) {
     if (a?.type === 'addPage') {
       const page = addedPage(state, a, id => pageIds.has(id));
       if (page) {
-        // The replay state is private until restore returns; append in place to avoid quadratic array copying.
         state.pages.push(page);
         pageIds.add(page.id);
         appendedPage = true;
@@ -442,9 +449,8 @@ export function restore(raw) {
       next = state;
     } else {
       next = update(state, a);
-      if (next !== state && (a?.type === 'duplicatePage' || a?.type === 'deletePage')) {
-        pageIds = new Set(next.pages.map(page => page.id));
-      }
+      if (next !== state && a?.type === 'duplicatePage') pageIds.add(a.id);
+      else if (next !== state && a?.type === 'deletePage') pageIds.delete(a.pageId);
     }
     if (next === state && !appendedPage)
       throw Error(
@@ -456,5 +462,5 @@ export function restore(raw) {
       );
     state = next;
   }
-  return { state, journal };
+  return state;
 }

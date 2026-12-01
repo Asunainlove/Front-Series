@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initial, MAX_LIBRARY_ASSETS, update, resolve, restore } from './model.js';
+import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, replayJournal, update, resolve, restore } from './model.js';
 import { getComponentCatalog } from '../../utils/catalog.js';
 import { componentMap } from '../../constants/Components.js';
 import { manifest, staticPreview } from './delivery.js';
@@ -343,6 +343,13 @@ test('JSON 往返保留版本和引用，导入不会采信覆盖的许可/布�
   assert.throws(() => restore('{'));
   assert.throws(() => restore(JSON.stringify({ ...raw, schemaVersion: 900 })));
   assert.throws(() => restore(JSON.stringify({ ...raw, journal: [save] })));
+});
+
+test('direct journal replay enforces the same history boundary as document restore', () => {
+  assert.throws(
+    () => replayJournal(Array.from({ length: MAX_REPLAY_ENTRIES + 1 }, () => ({ type: 'visit', stage: 0 }))),
+    /无法识别项目版本或历史格式/
+  );
 });
 
 test('restore rejects malformed or oversized asset libraries before replay', () => {

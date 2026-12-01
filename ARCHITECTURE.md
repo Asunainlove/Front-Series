@@ -109,7 +109,7 @@ flowchart LR
 - 打开或新建工作区后才加载 `WorkbenchEditor.jsx`；它围绕 `useWorkbenchSession.js` 组合项目设置、候选阶段、交付和恢复流程。只有打开示例时才会导入 `studioExample.js`。
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
 - `model.js` 定义项目 schema 与 reducer。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
-- `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。`documentCodec.js` 在历史较大时使用带 gzip、条目数和 CRC 校验的压缩封装；完整 journal 仍保留在内存中，因此撤销、重做和导出不会静默丢历史。解压后的 journal 最多 50,000 条、历史展开数据最多 64 MB。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。持久化失败时工作区保持可编辑，并提供 JSON/ZIP 备份入口。
+- `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。`documentCodec.js` 在历史较大时使用带 gzip、条目数和 CRC 校验的压缩封装；完整 journal 仍保留在内存中，因此撤销、重做和导出不会静默丢历史。解压后的 journal 最多 50,000 条、历史展开数据最多 64 MB；编辑达到 50,000 条时，session 会暂停新的可记录修改，撤销后再继续，保证当前快照始终可导出和恢复。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。持久化失败时工作区保持可编辑，并提供 JSON/ZIP 备份入口。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界

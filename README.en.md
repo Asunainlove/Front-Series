@@ -193,7 +193,7 @@ The full CI workflow also covers component documentation, SEO, sound, media, rou
 - Local drafts are stored in the current browser by default.
 - When accounts and sharing are enabled, user data is stored in SQLite on the machine running the service. The default path is `~/.front-series/workspace.sqlite`.
 - LAN sharing is intended for trusted networks; do not share sensitive projects over public or untrusted Wi-Fi.
-- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB, expanded project journals to 50,000 entries, the combined component/animation libraries to 12,000 entries, and migration reports to 2,000 displayed changes. Journals use a checksummed compressed envelope when useful, and malformed or oversized files are rejected before replay.
+- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB, expanded project journals to 50,000 entries, the combined component/animation libraries to 12,000 entries, and migration reports to 2,000 displayed changes. Journals use a checksummed compressed envelope when useful, and malformed or oversized files are rejected before replay. When editing reaches 50,000 journal entries, the workbench pauses new changes until an undo frees space instead of silently dropping history.
 - For public deployment, use an HTTPS reverse proxy and forward traffic only to the loopback-bound workspace service.
 - Report vulnerabilities privately through the [Security Advisory](https://github.com/Asunainlove/Front-Series/security/advisories/new) flow.
 

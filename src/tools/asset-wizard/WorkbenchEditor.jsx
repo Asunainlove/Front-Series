@@ -157,7 +157,7 @@ export default function WorkbenchEditor({ request, onFailure }) {
   const isAssetStage = state.stage === 1 || state.stage === 2;
 
   function sendAsset(action) {
-    if (update(state, action) === state) return false;
+    if (session.historyLimitReached || update(state, action) === state) return false;
     send(action);
     return true;
   }
@@ -183,6 +183,16 @@ export default function WorkbenchEditor({ request, onFailure }) {
           />
         }
       />
+      {session.historyLimitReached && (
+        <aside className="wb-unsaved-backup" role="alert">
+          <div>
+            <strong>编辑历史已达到安全上限</strong>
+            <p>
+              为避免本地保存和导出失败，系统已暂停记录新修改。撤销一个或多个操作后可继续；处理前请不要刷新或关闭页面。
+            </p>
+          </div>
+        </aside>
+      )}
       {session.status === '请导出草稿备份' && <UnsavedBackup state={state} journal={journal} />}
       <div className="wb-wrap">
         <section className="wb-work">
