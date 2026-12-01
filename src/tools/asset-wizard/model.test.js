@@ -30,6 +30,21 @@ const plan = {
 };
 const run = actions => actions.reduce(update, initial());
 
+test('unrelated reducer events do not scan page or slot state', () => {
+  const pages = new Proxy([], {
+    get(target, property, receiver) {
+      if (property === 'find' || property === 'flatMap') throw new Error('unrelated event scanned pages');
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const state = { ...initial(), pages };
+  const visited = update(state, { type: 'visit', stage: 0 });
+
+  assert.notEqual(visited, state);
+  assert.equal(visited.stage, 0);
+  assert.equal(visited.pages, pages);
+});
+
 test('初始化、资产阶段和显式跳过控制布局门禁', () => {
   let s = initial();
   for (const a of [{ type: 'visit', stage: 3 }, cmds[6], save, { type: 'continue' }]) assert.equal(update(s, a), s);
@@ -262,6 +277,30 @@ test('断点布局、跨页槽位与方案各自独立', () => {
   assert.deepEqual(removed.bindings, {});
   assert.deepEqual(removed.layouts, {});
 });
+test('duplicatePage allocates fresh slot IDs and rejects collisions across pages', () => {
+  const state = run(cmds);
+  const collision = update(state, {
+    type: 'duplicatePage',
+    pageId: 'id-page',
+    id: 'id-copy',
+    name: '复制页',
+    slotIds: ['id-slot']
+  });
+  assert.equal(collision, state);
+
+  const duplicated = update(state, {
+    type: 'duplicatePage',
+    pageId: 'id-page',
+    id: 'id-copy',
+    name: '复制页',
+    slotIds: ['id-copy-slot']
+  });
+  assert.equal(duplicated.pages.length, 2);
+  assert.equal(duplicated.pages[1].slots[0].id, 'id-copy-slot');
+  assert.deepEqual(duplicated.layouts['id-copy-slot'], state.layouts['id-slot']);
+  assert.notEqual(duplicated.layouts['id-copy-slot'], state.layouts['id-slot']);
+});
+
 test('不兼容角色不能绑定，被任意方案引用的资产不能删除', () => {
   const s = run([...cmds, plan]);
   const extra = update(s, { ...cmds[7], id: 'id-search', role: 'search' });
@@ -269,6 +308,32 @@ test('不兼容角色不能绑定，被任意方案引用的资产不能删除',
   const prev = update(s, { type: 'visit', stage: 1 });
   assert.equal(update(prev, { type: 'deleteAsset', id: save.id }), prev);
 });
+test('restore page replay matches reducer semantics after cloning, deletion, and ID reuse', () => {
+  const journal = [
+    start,
+    { type: 'continue', skip: true },
+    { type: 'continue', skip: true },
+    { type: 'addPage', id: 'id-first-page', name: '第一版首页' },
+    { type: 'addPage', id: 'id-second-page', name: '第二页' },
+    { type: 'duplicatePage', pageId: 'id-first-page', id: 'id-copy-page', name: '复制页', slotIds: [] },
+    { type: 'deletePage', pageId: 'id-first-page' },
+    { type: 'addPage', id: 'id-first-page', name: '重建首页' }
+  ];
+  const restored = restore(JSON.stringify({ schemaVersion: 2, journal }));
+
+  assert.deepEqual(restored.state, run(journal));
+  assert.throws(
+    () =>
+      restore(
+        JSON.stringify({
+          schemaVersion: 2,
+          journal: [...journal, { type: 'addPage', id: 'id-second-page', name: '重复页' }]
+        })
+      ),
+    /addPage/
+  );
+});
+
 test('JSON 往返保留版本和引用，导入不会采信覆盖的许可/布局', () => {
   const s = run(cmds),
     raw = JSON.parse(manifest(s, cmds));

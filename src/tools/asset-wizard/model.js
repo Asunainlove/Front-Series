@@ -1,7 +1,7 @@
 import { getAdapter, getReference, makeRegistryAsset } from './catalog.js';
 import { sourceRecordAt, sourceSnapshotFor, upstreamRevision } from './sources.js';
 import { DEVICES } from './deviceFrames.js';
-import { latestPlanFor, slotById } from './selectors.js';
+import { latestPlanFor, pageById, slotById } from './selectors.js';
 import { uuid } from './uuid.js';
 import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES, MAX_REPLAY_ENTRIES, utf8ByteLength } from './documentCodec.js';
 
@@ -44,6 +44,10 @@ export const LOCAL = {
 const own = (o, key) => Object.hasOwn(o, key);
 const text = value => (typeof value === 'string' ? value.trim().slice(0, 120) : '');
 const idOK = id => typeof id === 'string' && /^id-[\w-]{1,80}$/.test(id);
+const addedPage = (state, action, hasPageId = id => state.pages.some(page => page.id === id)) => {
+  if (state.stage !== 3 || !idOK(action.id) || !text(action.name) || hasPageId(action.id)) return null;
+  return { id: action.id, name: text(action.name), slots: [] };
+};
 export const uid = () => `id-${uuid()}`;
 export function initial(schemaVersion = VERSION) {
   return {
@@ -158,9 +162,6 @@ export function rect(input) {
 export function update(s, a) {
   if (!a || typeof a !== 'object') return s;
   const kind = s.stage === 1 ? 'component' : s.stage === 2 ? 'animation' : null;
-  const page = s.pages.find(p => p.id === a.pageId);
-  const slot = slotById(s, a.slotId);
-  const layer = s.bindings[a.slotId];
   switch (a.type) {
     case 'start': {
       if (s.stage !== 0 || !text(a.name) || !text(a.projectType)) return s;
@@ -245,10 +246,11 @@ export function update(s, a) {
       return { ...s, [`${kind}Assets`]: getAssets(s, kind).filter(x => x.assetId !== a.id) };
     }
     case 'addPage': {
-      if (s.stage !== 3 || !idOK(a.id) || !text(a.name) || s.pages.some(p => p.id === a.id)) return s;
-      return { ...s, pages: [...s.pages, { id: a.id, name: text(a.name), slots: [] }] };
+      const page = addedPage(s, a);
+      return page ? { ...s, pages: [...s.pages, page] } : s;
     }
     case 'duplicatePage': {
+      const page = pageById(s, a.pageId);
       if (
         s.stage !== 3 ||
         !page ||
@@ -256,10 +258,19 @@ export function update(s, a) {
         s.pages.some(p => p.id === a.id) ||
         !Array.isArray(a.slotIds) ||
         a.slotIds.length !== page.slots.length ||
-        new Set(a.slotIds).size !== a.slotIds.length ||
-        a.slotIds.some(id => !idOK(id) || slotById(s, id))
+        new Set(a.slotIds).size !== a.slotIds.length
       )
         return s;
+      if (a.slotIds.some(id => !idOK(id))) return s;
+      if (a.slotIds.length) {
+        const existingSlotIds = new Set();
+        for (const existingPage of s.pages) {
+          for (const slot of Array.isArray(existingPage?.slots) ? existingPage.slots : []) {
+            existingSlotIds.add(slot?.id);
+          }
+        }
+        if (a.slotIds.some(id => existingSlotIds.has(id))) return s;
+      }
       const layouts = { ...s.layouts },
         bindings = { ...s.bindings };
       const slots = page.slots.map((slot, i) => {
@@ -276,6 +287,8 @@ export function update(s, a) {
       };
     }
     case 'deleteSlot': {
+      const page = pageById(s, a.pageId);
+      const slot = slotById(s, a.slotId);
       if (s.stage !== 3 || !page || !slot || !page.slots.includes(slot)) return s;
       const layouts = { ...s.layouts },
         bindings = { ...s.bindings };
@@ -288,11 +301,14 @@ export function update(s, a) {
         pages: s.pages.map(p => (p === page ? { ...p, slots: p.slots.filter(x => x !== slot) } : p))
       };
     }
-    case 'renamePage':
+    case 'renamePage': {
+      const page = pageById(s, a.pageId);
       return s.stage === 3 && page && text(a.name)
         ? { ...s, pages: s.pages.map(p => (p !== page ? p : { ...p, name: text(a.name) })) }
         : s;
+    }
     case 'deletePage': {
+      const page = pageById(s, a.pageId);
       if (s.stage !== 3 || !page) return s;
       const layouts = { ...s.layouts },
         bindings = { ...s.bindings };
@@ -309,6 +325,7 @@ export function update(s, a) {
       };
     }
     case 'addSlot': {
+      const page = pageById(s, a.pageId);
       if (s.stage !== 3 || !page || !own(ROLES, a.role) || !idOK(a.id) || slotById(s, a.id)) return s;
       const node = { id: a.id, role: a.role, name: text(a.name) || ROLES[a.role] };
       const boxes = Object.fromEntries(
@@ -324,11 +341,13 @@ export function update(s, a) {
       };
     }
     case 'layout': {
+      const slot = slotById(s, a.slotId);
       const box = rect(a.box);
       if (s.stage !== 3 || !slot || !own(DEVICES, a.device) || !box) return s;
       return { ...s, layouts: { ...s.layouts, [slot.id]: { ...s.layouts[slot.id], [a.device]: box } } };
     }
     case 'plan': {
+      const slot = slotById(s, a.slotId);
       if (s.stage !== 3 || !slot || !idOK(a.id) || !text(a.name) || !Array.isArray(a.animationIds)) return s;
       if (
         a.componentId !== null &&
@@ -341,7 +360,7 @@ export function update(s, a) {
         )
       )
         return s;
-      const old = layer || { activeBindingPlanId: null, plans: [] };
+      const old = s.bindings[slot.id] || { activeBindingPlanId: null, plans: [] };
       const plan = {
         bindingPlanId: a.id,
         name: text(a.name),
@@ -361,6 +380,8 @@ export function update(s, a) {
       };
     }
     case 'activate': {
+      const slot = slotById(s, a.slotId);
+      const layer = slot ? s.bindings[slot.id] : null;
       if (s.stage !== 3 || !slot || !layer || (a.id !== null && !layer.plans.some(p => p.bindingPlanId === a.id)))
         return s;
       // Legacy journal event: preserve replay compatibility but map it to save-driven preview.
@@ -405,10 +426,27 @@ export function restore(raw) {
     return saved?.sourceId === command.sourceId ? { ...command, sourceSnapshot: sourceSnapshotFor(saved) } : command;
   });
   let state = initial(data.schemaVersion);
+  let pageIds = new Set();
   for (let index = 0; index < journal.length; index++) {
-    const a = journal[index],
+    const a = journal[index];
+    let next;
+    let appendedPage = false;
+    if (a?.type === 'addPage') {
+      const page = addedPage(state, a, id => pageIds.has(id));
+      if (page) {
+        // The replay state is private until restore returns; append in place to avoid quadratic array copying.
+        state.pages.push(page);
+        pageIds.add(page.id);
+        appendedPage = true;
+      }
+      next = state;
+    } else {
       next = update(state, a);
-    if (next === state)
+      if (next !== state && (a?.type === 'duplicatePage' || a?.type === 'deletePage')) {
+        pageIds = new Set(next.pages.map(page => page.id));
+      }
+    }
+    if (next === state && !appendedPage)
       throw Error(
         '项目记录无法通过当前 schema/registry 校验（第 ' +
           (index + 1) +

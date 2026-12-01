@@ -24,3 +24,18 @@ test('selectors keep page/slot/layout/binding queries pure and scoped', () => {
   };
   assert.equal(latestPlanFor(savedWithoutActivation, 'slot-a').name, '最后保存的预览');
 });
+
+test('slot lookup short-circuits and safely skips malformed slot collections', () => {
+  const first = { id: 'slot-first', role: 'heading' };
+  const pages = [
+    { slots: [first] },
+    {
+      get slots() {
+        throw new Error('lookup continued after finding the requested slot');
+      }
+    }
+  ];
+
+  assert.equal(slotById({ pages }, first.id), first);
+  assert.equal(slotById({ pages: [{ slots: null }, { slots: [null, { id: 'slot-late' }] }] }, 'missing'), null);
+});
