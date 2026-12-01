@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { createServer as createHttpServer } from 'node:http';
+import { request as createHttpRequest, createServer as createHttpServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -475,6 +475,56 @@ test('write requests enforce CSRF, same-origin, JSON, bounded bodies, and non-fi
   const methodNotAllowed = await request(origin, '/api/workspace/login', { method: 'OPTIONS' });
   assert.equal(methodNotAllowed.status, 405);
   assert.equal(methodNotAllowed.headers.get('allow'), 'POST');
+});
+
+test('chunked bodies over the limit are rejected and close the unread request connection', async t => {
+  const { origin } = await startApi(t, { maxBodyBytes: 256 });
+  const response = await new Promise((resolve, reject) => {
+    let receivedResponse = false;
+    const req = createHttpRequest(
+      origin,
+      {
+        method: 'POST',
+        path: '/api/workspace/register',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'Transfer-Encoding': 'chunked',
+          Origin: origin,
+          'x-front-series-request': '1'
+        }
+      },
+      res => {
+        receivedResponse = true;
+        const chunks = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            connection: res.headers.connection,
+            body: Buffer.concat(chunks).toString('utf8')
+          })
+        );
+        res.on('error', reject);
+      }
+    );
+    req.on('error', error => {
+      if (!receivedResponse) reject(error);
+    });
+    req.end(
+      JSON.stringify({ email: 'security@example.com', password: PASSWORD, extra: 'x'.repeat(512) })
+    );
+  });
+
+  assert.equal(response.status, 413);
+  assert.equal(response.connection, 'close');
+  assert.match(response.body, /请求体超过允许大小/);
+
+  const retry = await request(origin, '/api/workspace/register', {
+    method: 'POST',
+    body: { email: 'security@example.com', password: PASSWORD }
+  });
+  assert.equal(retry.status, 200);
 });
 
 test('Vite proxy forwards only workspace API requests and preserves same-origin session headers', async t => {
