@@ -30,7 +30,8 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 - The development workbench now checks the loopback Git helper through a same-origin health endpoint before pairing, reports a clear unavailable state, and verifies recovery through an explicit reconnect action.
 - Project import and migration now bound historical metadata depth, asset-library size, and rendered diff entries before replay or display, keeping malformed JSON/ZIP files from exhausting the browser stack or UI.
 - IndexedDB archive reads now reject blocked opens and aborted cursor transactions, close stale connections on version changes, and report archive-list failures without blocking a valid project import.
-- Large workbench journals now use a bounded, checksummed gzip envelope for browser autosave, JSON/ZIP export, and cloud sync; the editor keeps the full in-memory history and shows a direct backup action when persistence is unavailable.
+- Large workbench journals now use a bounded, checksummed gzip envelope for browser autosave, JSON/ZIP export, and cloud sync; the editor keeps the full in-memory history, pauses new recorded changes at 50,000 entries until an undo frees space, and shows a direct backup action when persistence is unavailable.
+- Journal restore, undo, and redo share a page-aware replay path; large multi-page histories no longer rebuild the page array for every replayed command.
 - Repository Topics, private vulnerability reporting, and README navigation/status badges are configured for project discovery and maintenance.
 - Added weekly grouped npm and GitHub Actions version-update rules; scheduled update PRs start when this configuration reaches the default branch. Repository-level Dependabot security fixes are enabled. CI actions are pinned to verified release commits and remain Dependabot-updatable. CI verifies production route chunk boundaries after the full-site build and runs a separate Chrome job for the workbench, account/share, router, and production-preview browser suites.
 
@@ -72,7 +73,8 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 - 本机 Git helper 在运行 `status` 或 `diff` 前校验所有受控工作区文件均为单硬链接普通文件，并在启动 Git 前同步复验，拒绝异步预检后被替换的文件。
 - 开发工作台现在会在配对前通过同源 loopback 健康端点检查 Git helper，服务不可用时显示明确状态，并通过显式重连动作验证恢复。
 - 项目导入与迁移会在恢复或展示前限制历史元数据深度、素材清单数量和差异条目数，避免异常 JSON/ZIP 文件耗尽浏览器调用栈或拖垮界面。
-- 大型工作台 journal 现在通过有上限且带校验的 gzip 封装支持浏览器自动保存、JSON/ZIP 导出和云端同步；编辑器保留内存中的完整历史，持久化不可用时直接提供备份操作。
+- 大型工作台 journal 现在通过有上限且带校验的 gzip 封装支持浏览器自动保存、JSON/ZIP 导出和云端同步；编辑器保留内存中的完整历史，在达到 50,000 条前暂停新的可记录修改，撤销后即可继续；持久化不可用时直接提供备份操作。
+- 历史恢复、撤销和重做共用按页面优化的回放路径，大量多页面历史不再为每条命令重复构造页面数组。
 - 配置项目 Topics、私下漏洞报告，以及 README 导航与状态徽章。
 - 新增每周分组的 npm 与 GitHub Actions 版本更新规则；配置合入默认分支后开始定期生成更新 PR。仓库级 Dependabot 自动安全修复已启用。CI Action 固定到已核验的发布提交，并保留 Dependabot 更新能力；全站构建后检查生产路由代码块边界，另设独立 Chrome job 运行工作台、账号/分享、路由和生产预览浏览器测试。
 
