@@ -140,6 +140,17 @@ Front-Series 把这些决策显式化，并保持几个重要边界：
 - [九份示例（平板）](docs/workbench-gallery/examples-nine-tablet.png) · [九份示例（手机）](docs/workbench-gallery/examples-nine-phone.png) · [九份示例（320px）](docs/workbench-gallery/examples-nine-320.png)
 - [项目设置](docs/workbench-gallery/project-setup.png) · [语义画布（手机）](docs/workbench-gallery/project-canvas-phone.png) · [只读分享（手机）](docs/workbench-gallery/shared-preview-phone.png)
 
+## 两个明确分开的运行面
+
+仓库保留两个有意分开的前端入口，避免素材目录与产品工作台互相污染：
+
+| 运行面                      | 入口与命令                                                 | 用途                                                         |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| **Front-Series 独立工作台** | `workspace.html` · `npm run build:workspace` · `npm start` | 产品主体验：项目、资产、响应式画布、装配、导入导出与可选服务 |
+| **完整素材目录与工具站**    | `index.html` · `npm run dev` / `npm run build`             | 浏览组件文档、工具和公开 registry；用于素材来源与适配器开发  |
+
+如果你的目标是直接使用 Front-Series 产品，请优先使用独立工作台命令。完整素材目录是同一代码库中的配套开发面，不代表 Front-Series 是上游项目的 fork 或待合并分支。
+
 ## 快速开始
 
 ### 环境要求

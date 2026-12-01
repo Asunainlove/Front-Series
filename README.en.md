@@ -140,6 +140,17 @@ More breakpoints and workflow previews:
 - [Nine examples on tablet](docs/workbench-gallery/examples-nine-tablet.png) · [Nine examples on phone](docs/workbench-gallery/examples-nine-phone.png) · [Nine examples at 320px](docs/workbench-gallery/examples-nine-320.png)
 - [Project setup](docs/workbench-gallery/project-setup.png) · [Semantic canvas on phone](docs/workbench-gallery/project-canvas-phone.png) · [Read-only share on phone](docs/workbench-gallery/shared-preview-phone.png)
 
+## Two intentionally separate surfaces
+
+The repository keeps two explicit frontend entry points so the asset catalogue and the product workbench remain separate:
+
+| Surface                               | Entry and commands                                         | Purpose                                                                                                     |
+| ------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Front-Series standalone workbench** | `workspace.html` · `npm run build:workspace` · `npm start` | The product experience: projects, assets, responsive canvas, assembly, import/export, and optional services |
+| **Full catalogue and tools site**     | `index.html` · `npm run dev` / `npm run build`             | Component documentation, tools, and the public registry used for provenance and adapter development         |
+
+If you want to use Front-Series directly, start with the standalone workbench commands. The full catalogue is a companion development surface in the same repository; it does not make Front-Series a fork or an upstream-bound branch.
+
 ## Quick start
 
 ### Requirements
