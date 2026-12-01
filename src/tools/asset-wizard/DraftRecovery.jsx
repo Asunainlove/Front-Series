@@ -1,31 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileUp, FolderPlus, X } from 'lucide-react';
-import { initial, restore, VERSION } from './model.js';
+import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, restore, VERSION } from './model.js';
 import { compareProject, migrateDocument } from './migration.js';
 import { listArchives, putArchive, readArchive } from './storage.js';
 import { download, manifest } from './delivery.js';
-import { newWorkspaceId } from './workbenchSession.js';
+import { newWorkspaceId } from './workspaceIdentity.js';
 import { uuid } from './uuid.js';
+import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 
 function validateDocument(document) {
+  const expanded = expandJournalDocument(document);
   if (
-    ![1, VERSION].includes(document?.schemaVersion) ||
-    !Array.isArray(document?.journal) ||
-    document.journal.length > 12000
+    ![1, VERSION].includes(expanded?.schemaVersion) ||
+    !Array.isArray(expanded?.journal) ||
+    expanded.journal.length > MAX_REPLAY_ENTRIES
   ) {
     throw Error('未知项目格式');
   }
-  for (const library of [document.componentLibrary, document.animationLibrary]) {
-    if (library != null && (!Array.isArray(library) || library.some(asset => typeof asset?.sourceId !== 'string'))) {
+  const libraries = [expanded.componentLibrary, expanded.animationLibrary];
+  if (
+    libraries.some(library => library != null && !Array.isArray(library)) ||
+    libraries.reduce((total, library) => total + (library?.length || 0), 0) > MAX_LIBRARY_ASSETS
+  ) {
+    throw Error('项目素材清单数量超过上限。');
+  }
+  for (const library of libraries) {
+    if (library?.some(asset => typeof asset?.sourceId !== 'string')) {
       throw Error('项目素材清单格式无效。');
     }
   }
   return document;
 }
 
-export default function DraftRecovery({ session, asDialog = false, onImported }) {
-  const { state, journal, recovery, workspaceId, drafts, readSavedDraft, send } = session;
+export default function DraftRecovery({
+  session,
+  asDialog = false,
+  hideTrigger = false,
+  openOnMount = false,
+  onDialogClose,
+  onImported
+}) {
+  const state = session?.state ?? null;
+  const journal = session?.journal ?? [];
+  const recovery = session?.recovery ?? null;
+  const workspaceId = session?.workspaceId;
+  const drafts = session?.drafts ?? [];
+  const readSavedDraft = session?.readSavedDraft;
+  const send = session?.send;
   const [archives, setArchives] = useState([]);
+  const [archiveError, setArchiveError] = useState('');
   const [proposed, setProposed] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -36,12 +59,23 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
   const needsRecovery = recovery !== null;
 
   useEffect(() => {
+    if (!asDialog || !hideTrigger || !openOnMount) return;
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+  }, [asDialog, hideTrigger, openOnMount]);
+
+  useEffect(() => {
     let live = true;
     listArchives().then(
       items => {
-        if (live) setArchives(items);
+        if (live) {
+          setArchives(items);
+          setArchiveError('');
+        }
       },
-      () => {}
+      () => {
+        if (live) setArchiveError('无法读取已归档的原始版本；你仍可继续导入项目文件。');
+      }
     );
     return () => {
       live = false;
@@ -65,7 +99,7 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
   }
 
   function replace(data, id = newWorkspaceId()) {
-    send({ type: 'replace', data, workspaceId: id });
+    send?.({ type: 'replace', data, workspaceId: id });
     setProposed(null);
     return id;
   }
@@ -73,7 +107,7 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
   function openImported(data, notice) {
     const id = replace(data);
     setMessage(notice);
-    onImported?.(notice, id);
+    onImported?.(notice, id, data);
   }
 
   function propose(document, diff = compareProject(document)) {
@@ -89,7 +123,7 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
       setProposed(null);
       const zip = /\.zip$/i.test(file.name);
       if (file.size > 16 * 1024 * 1024) throw Error('素材包超过 16 MB');
-      if (!zip && file.size > 4_000_000) throw Error('项目 JSON 超过 4 MB');
+      if (!zip && file.size > MAX_DOCUMENT_JSON_BYTES) throw Error('项目 JSON 超过安全上限。');
       const document = validateDocument(
         zip
           ? await (await import('./archive.js')).readPackageDocument(new Uint8Array(await file.arrayBuffer()))
@@ -232,6 +266,11 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
       <p role="status" className="wb-action-status">
         {busy ? '正在处理项目…' : message}
       </p>
+      {archiveError && (
+        <p role="alert" className="wb-import-error">
+          {archiveError}
+        </p>
+      )}
       {errorMessage && (
         <p role="alert" className="wb-import-error">
           {errorMessage}
@@ -243,14 +282,16 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
   if (asDialog) {
     return (
       <>
-        <button
-          className="wb-import-trigger wb-with-icon"
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => dialog.current.showModal()}
-        >
-          <FileUp size={16} aria-hidden="true" /> 导入项目
-        </button>
+        {!hideTrigger && (
+          <button
+            className="wb-import-trigger wb-with-icon"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => dialog.current.showModal()}
+          >
+            <FileUp size={16} aria-hidden="true" /> 导入项目
+          </button>
+        )}
         <dialog
           className="wb-import-dialog"
           aria-labelledby="wb-import-title"
@@ -262,6 +303,7 @@ export default function DraftRecovery({ session, asDialog = false, onImported })
             setProposed(null);
             setMessage('');
             setErrorMessage('');
+            onDialogClose?.();
           }}
         >
           <header className="wb-import-heading">

@@ -13,6 +13,7 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 - LAN workspace mode keeps account, session, private-project, and share-management APIs local-only; other devices can access only anonymous read-only shares, with the HTTP/HTTPS boundary documented in the startup guidance.
 - Browser requests for anonymous share previews omit account credentials, so a logged-in browser does not attach its session cookie to a bearer share read.
 - A local React design workbench for selecting and configuring component/motion assets, arranging semantic pages across desktop/tablet/phone breakpoints, saving explicit binding plans, and previewing/exporting assembled projects.
+- Split the lightweight dashboard from the registry-backed editor; defer the editor/model graph, responsive Canvas, account panel, and import/recovery dialog until their corresponding workspace stage or user action. Browser E2E tests guard the initial resource boundary.
 - Eight project categories are selectable during setup, including the event and education categories used by the assembly examples; regression tests keep setup options aligned with every example type.
 - Nine editable assembly examples, including a city-weekend event experience and an education learning path; examples exercise multi-page layouts, native search/subscribe primitives, interactive controls, registry-backed components, and responsive exports.
 - Bilingual Chinese/English project documentation, contribution guides, security, support, and community-conduct policies, issue forms, pull-request template, and repository CI workflow.
@@ -27,6 +28,9 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 - The local Git helper creates missing projects-root ancestors through a validated directory chain, anchors registry reads and atomic writes, and refuses failed-project cleanup when recursive contents fall outside the managed file list.
 - The local Git helper validates every managed working-tree file as a single-link regular file before `status` or `diff`, then repeats the check synchronously immediately before spawning Git to reject files replaced after the asynchronous preflight.
 - The development workbench now checks the loopback Git helper through a same-origin health endpoint before pairing, reports a clear unavailable state, and verifies recovery through an explicit reconnect action.
+- Project import and migration now bound historical metadata depth, asset-library size, and rendered diff entries before replay or display, keeping malformed JSON/ZIP files from exhausting the browser stack or UI.
+- IndexedDB archive reads now reject blocked opens and aborted cursor transactions, close stale connections on version changes, and report archive-list failures without blocking a valid project import.
+- Large workbench journals now use a bounded, checksummed gzip envelope for browser autosave, JSON/ZIP export, and cloud sync; the editor keeps the full in-memory history and shows a direct backup action when persistence is unavailable.
 - Repository Topics, private vulnerability reporting, and README navigation/status badges are configured for project discovery and maintenance.
 - Added weekly grouped npm and GitHub Actions version-update rules; scheduled update PRs start when this configuration reaches the default branch. Repository-level Dependabot security fixes are enabled. CI actions are pinned to verified release commits and remain Dependabot-updatable. CI verifies production route chunk boundaries after the full-site build and runs a separate Chrome job for the workbench, account/share, router, and production-preview browser suites.
 
@@ -35,7 +39,7 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 - Workbench state, asset registry, import/export, and local services have automated tests.
 - A documentation link checker verifies local README links, embedded assets, and Markdown section anchors. CI runs formatting, link validation, a pinned npm security audit, repository lint, unit/service tests, standalone/full-site builds, and desktop/phone browser acceptance.
 - Production browser checks cover the responsive gallery, example interactions, project import, and desktop/tablet/phone/narrow-phone layouts.
-- Local Git helper verification passes 23/23 tests, workbench lint, and the complete browser workflow; both exported applications install, build, and pass their interaction checks. The standalone workbench still warns for its `account` (543.98 kB) and `Lanyard` (540.19 kB) chunks; Lanyard remains page-lazy-loaded, while the metrics export entry is 374.69 kB.
+- The dashboard’s initial browser request graph is regression-checked to exclude the editor/model graph, Canvas, account implementation, and import/recovery dialog. The editor loads when a workspace opens, Canvas loads at the layout stage, and account/import modules load on demand; the Three-backed Lanyard remains page-lazy-loaded. The generated registry chunk remains the main editor-stage bundle-size trade-off and is covered by browser request-boundary checks.
 
 ---
 
@@ -52,6 +56,7 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 - 局域网工作区模式将账号、会话、私人项目和分享管理接口限制在电脑本机，其他设备只可读取匿名分享，并在启动提示中说明 HTTP/HTTPS 边界。
 - 浏览器读取匿名分享预览时不携带账号凭据，已登录浏览器不会把会话 Cookie 附加到持有者分享链接请求。
 - React 设计工作台：挑选并配置组件/动效资产，在桌面、平板、手机断点编辑语义页面，保存显式绑定方案，并预览或导出装配项目。
+- 将轻量项目列表与依赖素材 registry 的编辑器拆分；完整编辑器/model、响应式 Canvas、账号面板和导入/恢复对话框分别按工作阶段或用户操作加载，并通过浏览器 E2E 保护首屏资源边界。
 - 新建项目提供八种类型选择，包含活动策划与教育科技；回归测试确保所有装配示例类别都可在新建流程中选择。
 - 九份可编辑装配示例，包含「城市周末节」活动体验和「知序 · 学习路径」教育科技示例；移动应用交互示例现包含控制台与触控偏好两个页面。覆盖多页面布局、本地搜索/订阅原语、交互控件、registry 组件和响应式导出。
 - 中英文项目说明与贡献指南、安全、帮助与社区行为准则、Issue 表单、Pull Request 模板及 GitHub CI 工作流。
@@ -66,6 +71,8 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 - 本机 Git helper 从已校验的目录逐层递归创建缺失 projects root；registry 读写锚定到受检目录并原子替换。失败项目清理会递归验证受控文件清单，遇到未知内容则保留并报告。
 - 本机 Git helper 在运行 `status` 或 `diff` 前校验所有受控工作区文件均为单硬链接普通文件，并在启动 Git 前同步复验，拒绝异步预检后被替换的文件。
 - 开发工作台现在会在配对前通过同源 loopback 健康端点检查 Git helper，服务不可用时显示明确状态，并通过显式重连动作验证恢复。
+- 项目导入与迁移会在恢复或展示前限制历史元数据深度、素材清单数量和差异条目数，避免异常 JSON/ZIP 文件耗尽浏览器调用栈或拖垮界面。
+- 大型工作台 journal 现在通过有上限且带校验的 gzip 封装支持浏览器自动保存、JSON/ZIP 导出和云端同步；编辑器保留内存中的完整历史，持久化不可用时直接提供备份操作。
 - 配置项目 Topics、私下漏洞报告，以及 README 导航与状态徽章。
 - 新增每周分组的 npm 与 GitHub Actions 版本更新规则；配置合入默认分支后开始定期生成更新 PR。仓库级 Dependabot 自动安全修复已启用。CI Action 固定到已核验的发布提交，并保留 Dependabot 更新能力；全站构建后检查生产路由代码块边界，另设独立 Chrome job 运行工作台、账号/分享、路由和生产预览浏览器测试。
 
@@ -74,4 +81,4 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 - 自动化测试覆盖工作台状态、素材 registry、导入/导出与本机服务。
 - 新增文档链接检查器，验证 README 本地链接、嵌入资源和章节锚点。CI 执行格式检查、链接检查、固定版本 npm 安全审计、全仓 lint、单元/服务测试、构建，以及桌面/手机浏览器验收。
 - 生产浏览器测试覆盖响应式素材画廊、示例交互、项目导入，以及桌面/平板/手机/320px 窄屏布局。
-- 本机 Git helper 测试 23/23、工作台 lint 和完整浏览器流程通过；两个导出应用均完成依赖安装、构建与交互检查。独立工作台的 `account`（543.98 kB）与 `Lanyard`（540.19 kB）代码块仍超过 500 kB minified 阈值；Lanyard 按页面懒加载，指标导出入口为 374.69 kB。
+- 浏览器首屏资源回归会确认项目列表不请求编辑器/model、Canvas、账号实现或导入/恢复对话框。打开工作区后加载编辑器，进入页面布局阶段后加载 Canvas，账号和导入模块按需加载；Three 驱动的 Lanyard 仍按页面懒加载。素材 registry chunk 仍是编辑阶段的主要构建体积取舍，并由浏览器请求边界回归保护。

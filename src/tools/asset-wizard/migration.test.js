@@ -25,6 +25,19 @@ test('migration comparison ignores object key order in a registry schema',()=>{
   assert.deepEqual(compareProject({schemaVersion:2,componentLibrary:[asset],animationLibrary:[]}),[]);
 });
 
+test('migration comparison preserves untrusted __proto__ schema keys', () => {
+  const source = sourceRecord('TextAnimations/FallingText', 'JS-TW');
+  const historical = structuredClone(source.schema);
+  Object.defineProperty(historical, '__proto__', { value: { changed: true }, enumerable: true });
+  const asset = savedAsset(source, {
+    sourceSnapshot: { ...source.sourceSnapshot, sourceVersion: 'e'.repeat(40), schema: historical }
+  });
+
+  const changes = compareAsset(asset);
+  assert.ok(changes.some(change => change.item.endsWith('props schema')));
+  assert.doesNotThrow(() => JSON.stringify(changes));
+});
+
 test('every current registry schema survives immutable snapshot creation and validation',()=>{
   let checked=0;
   for(const source of sources)for(const variant of source.variants){
@@ -93,4 +106,41 @@ test('assets whose source disappeared remain reportable but have no current row'
   const changes=compareAsset(asset);
   assert.equal(changes.length,1);
   assert.match(changes[0].to,/不存在/);
+});
+
+test('untrusted historical metadata is bounded before its migration report is rendered', () => {
+  const source = sourceRecord('Backgrounds/Antigravity', 'JS-CSS');
+  let nested = 'leaf';
+  for (let depth = 0; depth < 12_000; depth++) nested = { next: nested };
+  const snapshot = {
+    ...source.sourceSnapshot,
+    sourceVersion: 'e'.repeat(40),
+    schema: nested,
+    dependencies: [nested]
+  };
+  const asset = savedAsset(source, { sourceSnapshot: snapshot, props: { nested } });
+
+  const changes = compareProject({ schemaVersion: 2, componentLibrary: [asset], animationLibrary: [] });
+  const rendered = JSON.stringify(changes);
+  assert.match(rendered, /历史值过大或嵌套过深，未展开/);
+  assert.ok(changes.some(change => change.item.endsWith('参数校验')));
+});
+
+test('migration comparison rejects malformed or oversized asset libraries before iterating them', () => {
+  const oversized = Array.from({ length: 12_001 }, () => ({ sourceId: 'Removed/OldAsset' }));
+
+  assert.deepEqual(compareProject({ schemaVersion: 2, componentLibrary: oversized }), [
+    { item: '项目素材数量', from: '格式无效或超出支持上限', to: '12000 条以内' }
+  ]);
+  assert.equal(compareProject({ schemaVersion: 2, componentLibrary: {} })[0].item, '项目素材数量');
+});
+
+test('migration comparison caps rendered diff entries for a large but valid library', () => {
+  const changes = compareProject({
+    schemaVersion: 2,
+    componentLibrary: Array.from({ length: 2_100 }, () => ({ sourceId: 'Removed/OldAsset' }))
+  });
+
+  assert.equal(changes.length, 2_001);
+  assert.deepEqual(changes.at(-1), { item: '项目差异', from: '差异条目过多，已截断', to: '最多展示 2000 条' });
 });

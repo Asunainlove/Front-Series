@@ -2,7 +2,13 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { initial, restore } from './model.js';
 import { listDrafts, markDraftDeleted, putDraft, readDraft } from './storage.js';
 import { createDraftWriter } from './persistence.js';
-import { createSession, CURRENT_DRAFT_KEY, LEGACY_DRAFT_KEY, newWorkspaceId, reduceSession } from './workbenchSession.js';
+import {
+  createSession,
+  CURRENT_DRAFT_KEY,
+  LEGACY_DRAFT_KEY,
+  newWorkspaceId,
+  reduceSession
+} from './workbenchSession.js';
 
 function loadSession() {
   let raw = null;
@@ -43,30 +49,36 @@ export default function useWorkbenchSession() {
 
   useEffect(() => {
     if (recovery !== null) {
+      writer.cancelPending();
       setStatus('原始草稿待恢复');
       return;
     }
     if (journal.length === 0) {
+      writer.cancelPending();
       setStatus('新建项目后自动保存');
       return;
     }
     let live = true;
-    try {
-      const { current, archived } = writer.save({ workspaceId, ...document, name, projectType, stage });
-      setStatus(current ? '已保存到此浏览器' : '保存中…');
-      archived.then(
-        entry => {
-          if (!mounted.current) return;
-          if (live && !current) setStatus('已备份到本地草稿');
-          setDrafts(items => [...new Map([...items, entry].map(item => [item.id, item])).values()]);
-        },
-        () => {
-          if (live && !current) setStatus('请导出草稿备份');
-        }
-      );
-    } catch {
-      setStatus('请导出草稿备份');
-    }
+    setStatus('保存中…');
+    writer
+      .saveAsync({ workspaceId, ...document, name, projectType, stage })
+      .then(({ current, archived, stale }) => {
+        if (!live || stale) return;
+        setStatus(current ? '已保存到此浏览器' : '保存中…');
+        archived.then(
+          entry => {
+            if (!mounted.current || !live || !entry) return;
+            if (!current) setStatus('已备份到本地草稿');
+            setDrafts(items => [...new Map([...items, entry].map(item => [item.id, item])).values()]);
+          },
+          () => {
+            if (live && !current) setStatus('请导出草稿备份');
+          }
+        );
+      })
+      .catch(() => {
+        if (live) setStatus('请导出草稿备份');
+      });
     return () => {
       live = false;
     };

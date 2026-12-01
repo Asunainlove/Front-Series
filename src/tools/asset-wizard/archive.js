@@ -5,7 +5,7 @@ import { restore } from './model.js';
 import { license, licenseUrl } from './sources.js';
 const json = value => JSON.stringify(value, null, 2);
 export const PACKAGE_LIMIT = 16 * 1024 * 1024;
-const ENTRY_LIMIT = 4_000_000;
+const ENTRY_LIMIT = PACKAGE_LIMIT;
 export const PACKAGE_PATHS = new Set([
   'project.json',
   'component-library/manifest.json',

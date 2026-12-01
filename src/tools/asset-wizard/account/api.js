@@ -1,3 +1,5 @@
+import { expandJournalDocument, prepareJournalDocumentAsync } from '../documentCodec.js';
+
 const BASE = '/api/workspace';
 export const PREVIEW_REFRESH_MS = 15_000;
 const SESSION_EVENT = 'front-series:account-session-changed';
@@ -145,9 +147,14 @@ export async function getProject(id, signal) {
 }
 
 export async function saveProject(id, document, expectedRevision, signal) {
+  const { document: packedDocument } = await prepareJournalDocumentAsync(document, { byCount: false });
+  const body = { document: packedDocument, expectedRevision };
+  if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 3_800_000) {
+    throw new WorkspaceApiError('云端项目超过单次同步安全上限；本地草稿未受影响，请下载 JSON 或 ZIP 备份。');
+  }
   const payload = await request(`/projects/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    body: { document, expectedRevision },
+    body,
     signal
   });
   return requireProject(payload, id);
@@ -225,7 +232,7 @@ export async function syncProjectDocument(id, document, baseRevision, signal) {
       409
     );
   }
-  if (equalJson(document, remote.document)) return remote;
+  if (equalJson(expandJournalDocument(document), expandJournalDocument(remote.document))) return remote;
   if (baseRevision === null) {
     throw new WorkspaceApiError('已有同 ID 云端项目，内容与本地草稿不同。请先打开云端版本核对。', 409);
   }

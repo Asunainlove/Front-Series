@@ -59,7 +59,9 @@ function prepareProject(project) {
   if (restored.state.project.name !== name || restored.state.stage !== project.stage) {
     throw new Error('项目摘要与可恢复的设计记录不一致。请刷新工作区后再保存。');
   }
-  return { document: { ...project.document, name, stage: project.stage }, restored };
+  const document = { ...project.document, journal: restored.journal, name, stage: project.stage };
+  delete document.journalArchive;
+  return { document, restored };
 }
 
 function formatExpiry(value) {
@@ -651,10 +653,21 @@ function AccountContents({ session, currentProject, onOpenProject }) {
   );
 }
 
-export default function AccountPanel({ currentProject, onOpenProject }) {
+export default function AccountPanel({ currentProject, onOpenProject, open, onClose }) {
   const [started, setStarted] = useState(false);
   const [session, setSession] = useState(null);
   const dialogRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  useEffect(() => {
+    if (open) setStarted(true);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!started) return;
@@ -685,22 +698,11 @@ export default function AccountPanel({ currentProject, onOpenProject }) {
 
   return (
     <div className="fs-account">
-      <button
-        className="fs-account-trigger"
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setStarted(true);
-          dialogRef.current.showModal();
-        }}
-      >
-        <UserRound size={16} aria-hidden="true" />
-        <span>账号与云端</span>
-      </button>
       <dialog
         ref={dialogRef}
         className="fs-account-dialog"
         aria-labelledby="fs-account-title"
+        onClose={onClose}
         onClick={event => {
           if (event.target === dialogRef.current) dialogRef.current.close();
         }}

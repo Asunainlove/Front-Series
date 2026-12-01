@@ -38,22 +38,37 @@ Front-Series 解决的是前端开发中最容易反复消耗时间的一段流�
 - **多页面画布**：用语义化槽位组织页面结构，分别编辑桌面、平板和手机布局。
 - **显式绑定**：将页面槽位与组件资产绑定，避免布局与实现互相污染。
 - **装配示例**：内置九份可编辑示例，用于快速理解工作流和验证响应式效果。
-- **导入导出**：支持工作台 JSON/ZIP 导入导出，便于备份、迁移和继续开发。
-- **本地优先**：草稿默认保存在当前浏览器；账号、SQLite 同步和只读分享是可选能力。
+- **导入导出**：支持工作台 JSON/ZIP 导入导出，便于备份、迁移和继续开发；历史记录会在需要时压缩保存，保持完整撤销与恢复能力。
+- **可靠草稿**：草稿默认保存在当前浏览器；保存失败时保留当前编辑，并提供完整 JSON/ZIP 备份入口。账号、SQLite 同步和只读分享是可选能力。
+- **按需加载**：项目列表保持轻量；完整编辑器、素材 registry、响应式画布、账号面板和导入模块按用户操作加载。
 - **可验证交付**：包含 lint、文档检查、服务测试、工作台测试、构建和浏览器验收流程。
 
 ## 项目预览
 
-|                          组件工作台                          |                        动效工作台                        |
-| :----------------------------------------------------------: | :------------------------------------------------------: |
-| ![组件工作台](docs/workbench-gallery/components-desktop.png) | ![动效工作台](docs/workbench-gallery/motion-desktop.png) |
+<table>
+  <thead>
+    <tr>
+      <th>01 · 发现并配置组件</th>
+      <th>02 · 探索动效资产</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/components-desktop.png" alt="Front-Series 组件画廊与实时预览" width="100%" /></a></td>
+      <td width="50%"><a href="docs/workbench-gallery/motion-desktop.png"><img src="docs/workbench-gallery/motion-desktop.png" alt="Front-Series 动效资产画廊" width="100%" /></a></td>
+    </tr>
+    <tr>
+      <th>03 · 管理项目与草稿</th>
+      <th>04 · 从示例开始装配</th>
+    </tr>
+    <tr>
+      <td width="50%"><a href="docs/workbench-gallery/project-board.png"><img src="docs/workbench-gallery/project-board.png" alt="Front-Series 项目工作台" width="100%" /></a></td>
+      <td width="50%"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/examples-nine-desktop.png" alt="九份可编辑响应式装配示例" width="100%" /></a></td>
+    </tr>
+  </tbody>
+</table>
 
-更多预览：
-
-- [九份装配示例：桌面](docs/workbench-gallery/examples-nine-desktop.png) · [平板](docs/workbench-gallery/examples-nine-tablet.png) · [手机](docs/workbench-gallery/examples-nine-phone.png)
-- [项目工作台：桌面](docs/workbench-gallery/project-board.png) · [手机](docs/workbench-gallery/project-board-phone.png)
-- [新建项目与语义画布](docs/workbench-gallery/project-setup.png) · [手机语义画布](docs/workbench-gallery/project-canvas-phone.png)
-- [只读分享：手机预览](docs/workbench-gallery/shared-preview-phone.png)
+更多断点与流程预览：[组件画廊](docs/workbench-gallery/components-tablet.png) · [示例平板](docs/workbench-gallery/examples-nine-tablet.png) · [示例手机](docs/workbench-gallery/examples-nine-phone.png) · [示例 320px 窄屏](docs/workbench-gallery/examples-nine-320.png) · [项目设置](docs/workbench-gallery/project-setup.png) · [手机语义画布](docs/workbench-gallery/project-canvas-phone.png) · [只读分享](docs/workbench-gallery/shared-preview-phone.png)
 
 ## 快速开始
 
@@ -113,14 +128,17 @@ npm run start:lan
 
 ```text
 React Router
-    └── /asset-wizard
-        ├── 资产目录与筛选
-        ├── 项目与页面状态
-        ├── 响应式语义画布
-        ├── 绑定校验与最终装配
-        ├── 导入导出
-        └── 可选账号、SQLite 同步与只读分享 API
+    └── /asset-wizard（懒加载路由）
+        └── Workbench dashboard（轻量项目列表）
+            ├── 打开/新建项目 → WorkbenchEditor（按需加载）
+            │   ├── model + registry + 资产配置
+            │   ├── 页面布局 → 响应式 Canvas（进入布局阶段后加载）
+            │   └── 校验绑定 → 实时预览 → React 项目导出
+            ├── 导入项目 → 导入/恢复模块（点击后加载）
+            └── 账号入口 → 账号面板（点击后加载）→ 可选 SQLite 同步与只读分享
 ```
+
+首页项目列表不会预先下载完整素材 registry、编辑器或 Canvas；浏览器 E2E 会持续检查这些首屏资源边界。
 
 核心设计原则：
 
@@ -175,6 +193,7 @@ npm run build
 - 本地草稿默认只保存在当前浏览器。
 - 开启账号和分享服务后，用户数据会保存在运行服务电脑的 SQLite 数据库中，默认路径为 `~/.front-series/workspace.sqlite`。
 - 局域网分享适用于可信网络；不要在公共或不可信 Wi-Fi 中分享敏感项目。
+- 导入边界经过显式限制：项目 JSON 与 ZIP 素材包均不超过 16 MB；解压后的项目历史最多 50,000 条，编辑素材清单合计最多 12,000 条，版本差异报告最多展示 2,000 条。历史记录采用带校验的压缩封装，异常或过大的文件会在重放前拒绝。
 - 公网部署请使用 HTTPS 反向代理，并仅将流量转发到环回监听的工作区服务。
 - 安全漏洞请通过 [Security Advisory](https://github.com/Asunainlove/Front-Series/security/advisories/new) 私下报告，不要直接公开提交敏感细节。
 

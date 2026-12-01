@@ -1,0 +1,74 @@
+.fs-account {
+  display: contents;
+  color: #f1f5ec;
+  font-family:
+    Geist,
+    Segoe UI,
+    Microsoft YaHei,
+    system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+.fs-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #435047;
+  border-radius: 7px;
+  background: #202721;
+  color: #e8eee5;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.fs-account-trigger:hover {
+  border-color: #91a280;
+  background: #29332c;
+}
+.fs-account-trigger:focus-visible {
+  outline: 2px solid #c0ea96;
+  outline-offset: 2px;
+}
+.fs-account-dialog-loading {
+  position: fixed;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: min(520px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 22px;
+  border: 0;
+  border-left: 1px solid #39453d;
+  background: #141a16;
+  color: #f1f5ec;
+  box-shadow: -20px 0 70px #0008;
+  font-size: 12px;
+}
+.fs-account-dialog-loading::backdrop {
+  background: #080c09a8;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@media (max-width: 600px) {
+  .fs-account-dialog-loading {
+    inset: auto 0 0;
+    width: 100%;
+    height: min(94dvh, 920px);
+    border: 1px solid #39453d;
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -20px 70px #0008;
+  }
+}

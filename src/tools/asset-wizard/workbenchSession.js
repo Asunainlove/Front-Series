@@ -1,10 +1,9 @@
 import { initial, restore, update } from './model.js';
-import { uuid } from './uuid.js';
+import { newWorkspaceId, validWorkspaceId } from './workspaceIdentity.js';
 
+export { newWorkspaceId } from './workspaceIdentity.js';
 export const CURRENT_DRAFT_KEY = 'react-bits:asset-workbench:current';
 export const LEGACY_DRAFT_KEY = 'react-bits:asset-workbench:v1';
-export const newWorkspaceId = () => 'wb-' + uuid();
-const validWorkspaceId = value => typeof value === 'string' && /^wb-[a-f0-9-]{36}$/.test(value);
 
 export function createSession(raw, makeId = newWorkspaceId) {
   const empty = { state: initial(), journal: [], future: [], recovery: null };

@@ -38,22 +38,37 @@ This is more than a screenshot gallery. It is a local-first React workbench for 
 - **Multi-page canvas**: Build pages from semantic slots with independent desktop, tablet, and mobile layouts.
 - **Explicit bindings**: Bind page slots to component assets without coupling layout state to implementation details.
 - **Nine editable examples**: Start from curated compositions that demonstrate the workflow and responsive behavior.
-- **Import and export**: Move workbench JSON/ZIP projects between machines or continue development in a generated project.
-- **Local-first storage**: Keep drafts in the browser by default; accounts, SQLite sync, and read-only sharing are optional.
+- **Import and export**: Move workbench JSON/ZIP projects between machines or continue development in a generated project; journals are compressed when useful so undo and recovery keep the full edit history.
+- **Reliable drafts**: Keep drafts in the browser by default; if persistence fails, the current session stays editable and exposes full JSON/ZIP backup actions. Accounts, SQLite sync, and read-only sharing are optional.
+- **On-demand loading**: Keep the project dashboard lean; load the full editor, asset registry, responsive canvas, account panel, and import flow only when used.
 - **Verifiable delivery**: Ship with lint, documentation, service, workbench, build, and browser-acceptance checks.
 
 ## Preview
 
-|                          Component workbench                          |                        Motion workbench                        |
-| :-------------------------------------------------------------------: | :------------------------------------------------------------: |
-| ![Component workbench](docs/workbench-gallery/components-desktop.png) | ![Motion workbench](docs/workbench-gallery/motion-desktop.png) |
+<table>
+  <thead>
+    <tr>
+      <th>01 · Discover and configure components</th>
+      <th>02 · Explore motion assets</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/components-desktop.png" alt="Front-Series component gallery and live previews" width="100%" /></a></td>
+      <td width="50%"><a href="docs/workbench-gallery/motion-desktop.png"><img src="docs/workbench-gallery/motion-desktop.png" alt="Front-Series motion asset gallery" width="100%" /></a></td>
+    </tr>
+    <tr>
+      <th>03 · Manage projects and drafts</th>
+      <th>04 · Compose from examples</th>
+    </tr>
+    <tr>
+      <td width="50%"><a href="docs/workbench-gallery/project-board.png"><img src="docs/workbench-gallery/project-board.png" alt="Front-Series project dashboard" width="100%" /></a></td>
+      <td width="50%"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/examples-nine-desktop.png" alt="Nine editable responsive assembly examples" width="100%" /></a></td>
+    </tr>
+  </tbody>
+</table>
 
-More previews:
-
-- [Nine compositions: desktop](docs/workbench-gallery/examples-nine-desktop.png) · [tablet](docs/workbench-gallery/examples-nine-tablet.png) · [phone](docs/workbench-gallery/examples-nine-phone.png)
-- [Project workbench: desktop](docs/workbench-gallery/project-board.png) · [phone](docs/workbench-gallery/project-board-phone.png)
-- [Project setup and semantic canvas](docs/workbench-gallery/project-setup.png) · [mobile semantic canvas](docs/workbench-gallery/project-canvas-phone.png)
-- [Read-only share: phone preview](docs/workbench-gallery/shared-preview-phone.png)
+More breakpoints and workflow previews: [component gallery](docs/workbench-gallery/components-tablet.png) · [examples on tablet](docs/workbench-gallery/examples-nine-tablet.png) · [examples on phone](docs/workbench-gallery/examples-nine-phone.png) · [examples at 320px](docs/workbench-gallery/examples-nine-320.png) · [project setup](docs/workbench-gallery/project-setup.png) · [semantic canvas on phone](docs/workbench-gallery/project-canvas-phone.png) · [read-only share](docs/workbench-gallery/shared-preview-phone.png)
 
 ## Quick start
 
@@ -113,14 +128,17 @@ For phone access, configure `WORKSPACE_SHARE_ORIGIN` as described in the Chinese
 
 ```text
 React Router
-    └── /asset-wizard
-        ├── Asset catalogue and filters
-        ├── Project and page state
-        ├── Responsive semantic canvas
-        ├── Binding validation and final assembly
-        ├── Import and export
-        └── Optional account, SQLite sync, and read-only share API
+    └── /asset-wizard (lazy route)
+        └── Workbench dashboard (lightweight project list)
+            ├── Open/create project → WorkbenchEditor (loaded on demand)
+            │   ├── model + registry + asset configuration
+            │   ├── Page layout → responsive Canvas (loaded at the layout stage)
+            │   └── Validate bindings → live preview → React project export
+            ├── Import project → import/recovery module (loaded on click)
+            └── Account entry → account panel (loaded on click) → optional SQLite sync and read-only sharing
 ```
+
+The dashboard does not preload the full asset registry, editor, or Canvas. Browser E2E tests guard these initial-request boundaries.
 
 The design principles are:
 
@@ -175,6 +193,7 @@ The full CI workflow also covers component documentation, SEO, sound, media, rou
 - Local drafts are stored in the current browser by default.
 - When accounts and sharing are enabled, user data is stored in SQLite on the machine running the service. The default path is `~/.front-series/workspace.sqlite`.
 - LAN sharing is intended for trusted networks; do not share sensitive projects over public or untrusted Wi-Fi.
+- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB, expanded project journals to 50,000 entries, the combined component/animation libraries to 12,000 entries, and migration reports to 2,000 displayed changes. Journals use a checksummed compressed envelope when useful, and malformed or oversized files are rejected before replay.
 - For public deployment, use an HTTPS reverse proxy and forward traffic only to the loopback-bound workspace service.
 - Report vulnerabilities privately through the [Security Advisory](https://github.com/Asunainlove/Front-Series/security/advisories/new) flow.
 

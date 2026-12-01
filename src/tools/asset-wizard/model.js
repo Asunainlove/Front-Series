@@ -3,9 +3,14 @@ import { sourceRecordAt, sourceSnapshotFor, upstreamRevision } from './sources.j
 import { DEVICES } from './deviceFrames.js';
 import { latestPlanFor, slotById } from './selectors.js';
 import { uuid } from './uuid.js';
+import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES, MAX_REPLAY_ENTRIES, utf8ByteLength } from './documentCodec.js';
 
 export const VERSION = 2;
+export const MAX_JOURNAL_ENTRIES = MAX_REPLAY_ENTRIES;
+export { MAX_REPLAY_ENTRIES };
+export const MAX_LIBRARY_ASSETS = 12000;
 export { DEVICES };
+export { STAGES } from './workbenchConstants.js';
 export const ROLES = {
   heading: '标题',
   search: '搜索框',
@@ -16,7 +21,6 @@ export const ROLES = {
   control: '控件',
   status: '状态'
 };
-export const STAGES = ['项目设置', '组件资产', '动效资产', '页面布局', '装配与交付'];
 // 本地原语与上游目录使用不同命名空间；上游组件资产由项目授权进入分发清单。
 export const LOCAL = {
   'local/heading': { kind: 'component', roles: ['heading'], label: '基础标题', field: 'text', initial: '让想法成形' },
@@ -368,12 +372,21 @@ export function update(s, a) {
 }
 // 从命令重新生成状态，而非信任持久化数据中的许可、props 或可执行实现。
 export function restore(raw) {
-  if (typeof raw !== 'string' || raw.length > 4_000_000) throw Error('项目文件过大');
-  const data = JSON.parse(raw);
-  if (![1, VERSION].includes(data?.schemaVersion) || !Array.isArray(data.journal) || data.journal.length > 12000)
+  if (typeof raw !== 'string' || utf8ByteLength(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('项目文件过大');
+  const data = expandJournalDocument(JSON.parse(raw));
+  const componentLibrary = data?.componentLibrary ?? [];
+  const animationLibrary = data?.animationLibrary ?? [];
+  if (
+    ![1, VERSION].includes(data?.schemaVersion) ||
+    !Array.isArray(data.journal) ||
+    data.journal.length > MAX_REPLAY_ENTRIES ||
+    !Array.isArray(componentLibrary) ||
+    !Array.isArray(animationLibrary) ||
+    componentLibrary.length + animationLibrary.length > MAX_LIBRARY_ASSETS
+  )
     throw Error('无法识别项目版本或历史格式；原文件未更改');
   const library = new Map(
-    [...(data.componentLibrary || []), ...(data.animationLibrary || [])]
+    [...componentLibrary, ...animationLibrary]
       .filter(asset => idOK(asset?.assetId))
       .map(asset => [asset.assetId, asset])
   );

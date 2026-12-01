@@ -1,3 +1,5 @@
+import { MAX_DOCUMENT_JSON_BYTES, utf8ByteLength } from './documentCodec.js';
+
 const DB = 'react-bits-design-workbench';
 let opening;
 
@@ -5,12 +7,30 @@ function database() {
   if (!opening) {
     opening = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB, 2);
+      let settled = false;
+      const fail = error => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains('drafts')) request.result.createObjectStore('drafts');
         if (!request.result.objectStoreNames.contains('archives')) request.result.createObjectStore('archives');
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          opening = null;
+        };
+        if (settled) db.close();
+        else {
+          settled = true;
+          resolve(db);
+        }
+      };
+      request.onerror = () => fail(request.error || Error('无法打开本地工作区数据库'));
+      request.onblocked = () => fail(Error('本地工作区数据库正在被其他标签页占用'));
     }).catch(error => {
       opening = null;
       throw error;
@@ -29,7 +49,8 @@ function transactionResult(transaction, request) {
 
 export function summarizeDraft(id, value = {}) {
   const start = Array.isArray(value.journal) ? value.journal.find(action => action?.type === 'start') : null;
-  const projectType = [value.projectType, start?.projectType].find(item => typeof item === 'string' && item.trim()) || '';
+  const projectType =
+    [value.projectType, start?.projectType].find(item => typeof item === 'string' && item.trim()) || '';
   return {
     id,
     name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : '未命名项目',
@@ -49,7 +70,7 @@ export async function putDraft(id, value) {
   let summary;
   request.onsuccess = () => {
     const previous = request.result;
-    const deletedAt = Object.hasOwn(value, 'deletedAt') ? value.deletedAt : previous?.deletedAt ?? null;
+    const deletedAt = Object.hasOwn(value, 'deletedAt') ? value.deletedAt : (previous?.deletedAt ?? null);
     const row = { ...value, updatedAt: Date.now(), deletedAt };
     store.put(row, id);
     summary = summarizeDraft(id, row);
@@ -98,12 +119,26 @@ export async function listDrafts() {
   });
 }
 
+export function summarizeArchive(id, value = {}) {
+  const original = value?.original && typeof value.original === 'object' ? value.original : value;
+  const rawName = original?.project?.name ?? original?.name;
+  return {
+    id,
+    name: typeof rawName === 'string' && rawName.trim() ? rawName.trim().slice(0, 120) : '未命名原始版本',
+    schemaVersion:
+      Number.isInteger(original?.schemaVersion) && original.schemaVersion >= 1 ? original.schemaVersion : 1,
+    archivedAt: typeof value?.archivedAt === 'string' ? value.archivedAt : ''
+  };
+}
+
 export async function putArchive(id, value) {
   const raw = JSON.stringify(value);
-  if (raw.length > 4_000_000) throw Error('原始项目文件超过归档上限');
+  if (utf8ByteLength(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('原始项目文件超过归档安全上限');
   const db = await database();
   const transaction = db.transaction('archives', 'readwrite');
-  transaction.objectStore('archives').put({ original: structuredClone(value), archivedAt: new Date().toISOString() }, id);
+  transaction
+    .objectStore('archives')
+    .put({ original: structuredClone(value), archivedAt: new Date().toISOString() }, id);
   await transactionResult(transaction);
 }
 
@@ -116,17 +151,13 @@ export async function listArchives() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const original = cursor.value.original;
-      list.push({
-        id: cursor.key,
-        name: original?.project?.name || original?.name || '未命名原始版本',
-        schemaVersion: original?.schemaVersion ?? 1,
-        archivedAt: cursor.value.archivedAt
-      });
+      list.push(summarizeArchive(cursor.key, cursor.value));
       cursor.continue();
     };
     transaction.oncomplete = () => resolve(list);
-    transaction.onerror = () => reject(transaction.error);
+    transaction.onerror = () => reject(transaction.error || Error('原始版本读取失败'));
+    transaction.onabort = () => reject(transaction.error || Error('原始版本读取中止'));
+    request.onerror = () => reject(request.error || Error('原始版本读取失败'));
   });
 }
 

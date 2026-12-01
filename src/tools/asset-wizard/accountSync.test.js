@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createWorkspaceServer } from '../../../workspace-service/server.js';
 import { createWorkspaceStore } from '../../../workspace-service/store.js';
 import { createStudioExample } from './studioExample.js';
+import { expandJournalDocument } from './documentCodec.js';
 import {
   authenticate,
   createProjectShare,
@@ -134,11 +135,16 @@ test('an old draft after reload and an intervening writer both preserve the winn
   assert.deepEqual(methods, ['GET']);
   const opened = await getProject(id);
   const read = store.readProject;
-  t.mock.method(store, 'readProject', (ownerId, projectId) => {
-    const snapshot = read(ownerId, projectId);
-    writeElsewhere(design('并发写入'), opened.revision);
-    return snapshot;
-  }, { times: 1 });
+  t.mock.method(
+    store,
+    'readProject',
+    (ownerId, projectId) => {
+      const snapshot = read(ownerId, projectId);
+      writeElsewhere(design('并发写入'), opened.revision);
+      return snapshot;
+    },
+    { times: 1 }
+  );
   methods.length = 0;
   await assert.rejects(syncProjectDocument(id, design('竞争更新'), opened.revision), { status: 409 });
   assert.deepEqual(methods, ['GET', 'PUT']);
@@ -182,7 +188,11 @@ test('authentication errors are specific and share revocation only needs the pro
   await startApi(t);
   await assert.rejects(authenticate('register', ...credentials), { status: 409, message: /邮箱已注册/ });
   const { state, journal } = createStudioExample();
-  await saveProject(id, { schemaVersion: state.schemaVersion, journal, name: state.project.name, stage: state.stage }, 0);
+  await saveProject(
+    id,
+    { schemaVersion: state.schemaVersion, journal, name: state.project.name, stage: state.stage },
+    0
+  );
   const { token } = await createProjectShare(id);
   await endSession();
   assert.equal((await getSharedProject(token)).name, state.project.name);
@@ -192,4 +202,33 @@ test('authentication errors are specific and share revocation only needs the pro
   const [project] = await listProjects();
   await revokeProjectShare(project.id);
   await assert.rejects(getSharedProject(token), { status: 404 });
+});
+
+test('the workspace service round-trips compressed edit history beyond the plain request threshold', async t => {
+  const { methods } = await startApi(t);
+
+  const journal = [
+    { type: 'start', name: '容量同步', projectType: '作品集' },
+    { type: 'saveAsset', id: 'id-title', name: '标题', sourceId: 'local/heading', value: '初稿' }
+  ];
+  for (let index = 0; index < 12_001; index++) {
+    journal.push({
+      type: 'editAsset',
+      id: 'id-title',
+      name: `标题 ${index} ${'x'.repeat(380)}`,
+      props: { text: `编辑 ${index}` },
+      value: `编辑 ${index}`
+    });
+  }
+  const document = { schemaVersion: 2, journal, name: '容量同步', stage: 1 };
+
+  const saved = await saveProject(id, document, 0);
+  const beforeNoopSync = methods.length;
+  const synced = await syncProjectDocument(id, document, saved.revision);
+  const reloaded = await getProject(id);
+  assert.equal(synced.revision, saved.revision);
+  assert.deepEqual(methods.slice(beforeNoopSync), ['GET', 'GET']);
+  assert.ok(saved.document.journalArchive);
+  assert.equal(saved.document.journalArchive.entryCount, journal.length);
+  assert.deepEqual(expandJournalDocument(reloaded.document), document);
 });

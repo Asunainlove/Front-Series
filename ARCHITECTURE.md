@@ -13,26 +13,33 @@ This guide describes the current Front-Series source tree. File paths are reposi
 ```mermaid
 flowchart LR
   B[Browser] --> R[React Router: /asset-wizard]
-  R --> W[Lazy Workbench]
-  W --> D[Project dashboard and setup]
-  W --> G[Asset galleries and editors]
-  W --> C[Semantic canvas and final assembly]
-  W --> X[Import, export, and delivery]
-  G --> M[Catalog and pinned registry metadata]
-  D --> S[Session journal and local drafts]
-  C --> M
-  X --> M
-  S --> L[localStorage + IndexedDB]
-  W -. development only .-> H[Loopback Git history helper]
-  W --> A[Optional account and share API]
+  R --> W[Lazy Workbench shell]
+  W --> D[Lightweight project dashboard]
+  D --> DS[Draft list: useDashboardSession]
+  DS --> L[localStorage + IndexedDB]
+  D -. open or create workspace .-> E[Lazy WorkbenchEditor]
+  E --> M[Model + catalogue + pinned registry]
+  E --> G[Asset galleries and editors]
+  E -. layout stage .-> C[Lazy responsive Canvas]
+  E --> S[Session journal and recovery]
+  S --> L
+  D --> I[Import trigger]
+  I -. on click .-> IR[Lazy import/recovery dialog]
+  D --> AT[Account trigger]
+  E --> AT
+  AT -. on first open .-> AP[Lazy AccountPanel]
+  AP --> A[Optional account and share API]
   A --> DB[(SQLite workspace)]
+  E -. development only .-> H[Loopback Git history helper]
 ```
 
-The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/AssetWizard.jsx`. The standalone workbench build uses `workspace.html` and `vite.workspace.config.js`; `scripts/buildWorkspace.mjs` verifies the generated canonical entry before publishing `dist-workspace/index.html`.
+The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/AssetWizard.jsx`. The page-level workbench initially renders a lightweight dashboard; `WorkbenchEditor.jsx` and the model/registry graph are split behind the open/create workspace action. Canvas, account, import/recovery, and development history have their own interaction- or stage-driven loading boundaries. The standalone workbench build uses `workspace.html` and `vite.workspace.config.js`; `scripts/buildWorkspace.mjs` verifies the generated canonical entry before publishing `dist-workspace/index.html`.
 
 ### Workbench state and persistence
 
-- `src/tools/asset-wizard/Workbench.jsx` coordinates dashboard, setup, candidate stages, canvas, delivery, and optional account/history panels.
+- `src/tools/asset-wizard/Workbench.jsx` is the dashboard shell and request router. It uses `ProjectDashboard.jsx`, `useDashboardSession.js`, and the data-only `exampleCatalog.js`; it does not import the full project model or registry.
+- `WorkbenchEditor.jsx` is loaded only after a workspace is opened or created. It composes setup, candidate stages, delivery, and recovery around `useWorkbenchSession.js`. `studioExample.js` is imported only when an example is opened.
+- The responsive `Canvas.jsx` is lazy-loaded at the layout stage; the development history panel is lazy-loaded in development. `AccountPanel.jsx` and the dashboard import/recovery dialog load on their respective user actions.
 - `model.js` defines the schema and reducer. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
 - `useWorkbenchSession.js` persists the latest recoverable snapshot to browser localStorage and archives drafts in IndexedDB through `persistence.js` / `storage.js`. Account/cloud sync is a separate, explicit action; it is not the default draft store.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
@@ -74,28 +81,35 @@ Browser end-to-end checks need local Chromium/Chrome; set `WORKBENCH_CHROME` if 
 ```mermaid
 flowchart LR
   B[浏览器] --> R[React Router：/asset-wizard]
-  R --> W[懒加载工作台]
-  W --> D[项目架与新建项目]
-  W --> G[素材画廊与配置]
-  W --> C[语义画布与最终装配]
-  W --> X[导入、导出与交付]
-  G --> M[目录与固定 registry 元数据]
-  D --> S[会话历史与本地草稿]
-  C --> M
-  X --> M
-  S --> L[localStorage + IndexedDB]
-  W -. 仅开发模式 .-> H[环回 Git 历史 helper]
-  W --> A[可选账号与分享 API]
+  R --> W[懒加载 Workbench shell]
+  W --> D[轻量项目列表]
+  D --> DS[草稿列表：useDashboardSession]
+  DS --> L[localStorage + IndexedDB]
+  D -. 打开或新建工作区 .-> E[按需加载 WorkbenchEditor]
+  E --> M[model + 素材目录 + 固定 registry]
+  E --> G[素材画廊与配置]
+  E -. 页面布局阶段 .-> C[懒加载响应式 Canvas]
+  E --> S[会话日志与恢复]
+  S --> L
+  D --> I[导入入口]
+  I -. 点击后 .-> IR[懒加载导入/恢复对话框]
+  D --> AT[账号入口]
+  E --> AT
+  AT -. 首次打开后 .-> AP[懒加载 AccountPanel]
+  AP --> A[可选账号与分享 API]
   A --> DB[(SQLite 工作区)]
+  E -. 仅开发模式 .-> H[环回 Git 历史 helper]
 ```
 
-主站路由定义在 `src/App.jsx`，并懒加载 `src/pages/AssetWizard.jsx`。独立工作台构建使用 `workspace.html` 和 `vite.workspace.config.js`；`scripts/buildWorkspace.mjs` 会校验生成的规范入口，再发布 `dist-workspace/index.html`。
+主站路由定义在 `src/App.jsx`，并懒加载 `src/pages/AssetWizard.jsx`。工作台页面首屏先显示轻量项目列表；完整 `WorkbenchEditor.jsx` 与 model/registry 依赖只在打开或新建工作区后加载。Canvas、账号、导入/恢复和开发历史分别按阶段或用户操作加载。独立工作台构建使用 `workspace.html` 和 `vite.workspace.config.js`；`scripts/buildWorkspace.mjs` 会校验生成的规范入口，再发布 `dist-workspace/index.html`。
 
 ### 工作台状态与保存
 
-- `src/tools/asset-wizard/Workbench.jsx` 负责组合项目架、新建项目、候选阶段、画布、交付，以及可选账号/历史面板。
+- `src/tools/asset-wizard/Workbench.jsx` 是项目列表壳层与打开请求路由。它组合 `ProjectDashboard.jsx`、`useDashboardSession.js` 和纯数据目录 `exampleCatalog.js`，不导入完整项目 model 或素材 registry。
+- 打开或新建工作区后才加载 `WorkbenchEditor.jsx`；它围绕 `useWorkbenchSession.js` 组合项目设置、候选阶段、交付和恢复流程。只有打开示例时才会导入 `studioExample.js`。
+- 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
 - `model.js` 定义项目 schema 与 reducer。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
-- `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。
+- `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。`documentCodec.js` 在历史较大时使用带 gzip、条目数和 CRC 校验的压缩封装；完整 journal 仍保留在内存中，因此撤销、重做和导出不会静默丢历史。解压后的 journal 最多 50,000 条、历史展开数据最多 64 MB。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。持久化失败时工作区保持可编辑，并提供 JSON/ZIP 备份入口。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界

@@ -31,10 +31,60 @@ try {
   const owner = await browser.newContext({ viewport: { width: 1360, height: 940 }, reducedMotion: 'reduce' });
   const page = await owner.newPage();
   page.setDefaultTimeout(15_000);
+  const initialResources = [];
+  page.on('request', request => initialResources.push(request.url()));
   page.on('pageerror', e => errors.push(e.message));
   const ownerUrl = `${site.origin}/asset-wizard`;
+  const archiveFailureContext = await browser.newContext({ viewport: { width: 1360, height: 940 }, reducedMotion: 'reduce' });
+  await archiveFailureContext.addInitScript(() => {
+    const openTransaction = IDBDatabase.prototype.transaction;
+    let abortArchiveRead = true;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const transaction = openTransaction.apply(this, args);
+      if (abortArchiveRead && args[0] === 'archives' && args[1] === 'readonly') {
+        abortArchiveRead = false;
+        setTimeout(() => {
+          try {
+            transaction.abort();
+          } catch {}
+        }, 0);
+      }
+      return transaction;
+    };
+  });
+  const archiveFailurePage = await archiveFailureContext.newPage();
+  await archiveFailurePage.goto(ownerUrl);
+  await archiveFailurePage.getByRole('heading', { name: '我的项目' }).waitFor();
+  await button(archiveFailurePage, '导入项目').click();
+  const importDialog = archiveFailurePage.getByRole('dialog', { name: '导入项目' });
+  await importDialog.getByRole('alert').getByText('无法读取已归档的原始版本；你仍可继续导入项目文件。').waitFor();
+  await importDialog.getByLabel('导入项目 JSON 或 ZIP').setInputFiles({
+    name: 'archive-failure-smoke.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 2, journal: [] }))
+  });
+  await archiveFailurePage.getByRole('heading', { name: '项目设置', exact: true }).waitFor();
+  await archiveFailureContext.close();
+  console.log('PASS archive-read failures are surfaced without blocking JSON import');
+
   await page.goto(ownerUrl);
   await page.getByRole('heading', { name: '我的项目' }).waitFor();
+  const dashboardResources = [...initialResources];
+  assert.equal(
+    initialResources.some(url => /\/assets\/account-[^/]+\.(?:js|css)(?:\?|$)/.test(url)),
+    false,
+    'account implementation stays out of the initial workbench request graph'
+  );
+  assert.equal(
+    initialResources.some(url => /\/assets\/Canvas-[^/]+\.js(?:\?|$)/.test(url)),
+    false,
+    'responsive canvas implementation stays out of the project dashboard request graph'
+  );
+  assert.equal(
+    dashboardResources.some(url => /\/assets\/(?:model|WorkbenchEditor)-[^/]+\.js(?:\?|$)/.test(url)),
+    false,
+    'registry-backed editor implementation stays out of the project dashboard request graph'
+  );
   const search = page.getByRole('searchbox', { name: '搜索项目' });
   await page.keyboard.press('Control+k');
   assert.ok(await search.evaluate(el => el === document.activeElement && !!el.closest('.spotlight-card')));
@@ -48,6 +98,10 @@ try {
   const password = `Example-${randomUUID()}`;
   await account();
   await dialog.getByLabel('邮箱', { exact: true }).waitFor();
+  assert.ok(
+    initialResources.some(url => /\/assets\/account-[^/]+\.js(?:\?|$)/.test(url)),
+    'account implementation loads after the account trigger is used'
+  );
   const initialAccountLayout = await page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const header = rect('.fs-account-header'),
@@ -263,6 +317,10 @@ try {
   assert.equal(await page.locator('.wb-board').getByRole('searchbox').count(), 0);
   await button(page, '进入最终装配 →').click();
   await board.getByRole('searchbox', { name: '搜索内容' }).waitFor();
+  assert.ok(
+    initialResources.some(url => /\/assets\/Canvas-[^/]+\.js(?:\?|$)/.test(url)),
+    'responsive canvas implementation loads only after entering final assembly'
+  );
   assert.equal(await board.locator('.wb-placeholder').count(), 2);
   await board.locator('.wb-placeholder').getByText('标题', { exact: true }).waitFor();
   await board.locator('.wb-placeholder').getByText('搜索框', { exact: true }).waitFor();

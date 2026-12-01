@@ -722,6 +722,28 @@
 .wb-recovery-pending > p {
   flex-basis: 100%;
 }
+.wb-unsaved-backup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 18px;
+  width: min(calc(100% - 2 * var(--wb-edge)), 1400px);
+  margin: 14px auto 0;
+  padding: 12px 16px;
+  border: 1px solid #d988664d;
+  border-radius: 10px;
+  background: #4b2b211f;
+}
+.wb-unsaved-backup > div:first-child p,
+.wb-unsaved-status {
+  margin-top: 3px;
+  color: #f1c3ad;
+  font-size: 12px;
+}
+.wb-unsaved-status {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
 .wb .wb-import-notice {
   margin-bottom: 16px;
   padding: 8px 12px;
@@ -1404,4 +1426,14 @@
 .wb-props-form {
   display: grid;
   gap: 12px;
+}
+
+@media (max-width: 620px) {
+  .wb-unsaved-backup {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px;
+  }
+  .wb-unsaved-backup .wb-row > button {
+    flex: 1 1 100%;
+  }
 }

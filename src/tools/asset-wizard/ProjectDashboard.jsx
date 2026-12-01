@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Clock3, FileClock, FolderKanban, Grid2X2, LayoutTemplate, List, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import brandMark from '../../assets/front-series-mark.svg';
-import { STAGES } from './model.js';
+import { STAGES } from './workbenchConstants.js';
 import BitsSearchField from './BitsSearchField.jsx';
 import './projectDashboard.css';
 
@@ -208,8 +208,13 @@ export default function ProjectDashboard({
   const [view, setView] = useState('grid');
   const [notice, setNotice] = useState('');
   const searchInput = useRef(null);
-  const active = drafts.filter(item => !item.deletedAt);
-  const deleted = drafts.filter(item => item.deletedAt);
+  const { active, deleted } = useMemo(
+    () => ({
+      active: drafts.filter(item => !item.deletedAt),
+      deleted: drafts.filter(item => item.deletedAt)
+    }),
+    [drafts]
+  );
   const filtered = useMemo(() => {
     const source =
       section === 'trash' ? deleted : section === 'drafts' ? active.filter(item => item.stage < 4) : active;

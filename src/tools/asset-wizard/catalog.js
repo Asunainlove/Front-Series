@@ -30,14 +30,17 @@ export function normalizeRegistryProps(id, variant, input = {}, source = sourceR
   }
   return result;
 }
+const MAX_ARCHIVED_PROP_DEPTH = 2;
+
 function archivedProps(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length > 80) return null;
   const safe=(value,depth=0)=>{
+    if(depth>MAX_ARCHIVED_PROP_DEPTH)return false;
     if(typeof value==='string')return value.length<=500;
     if(typeof value==='boolean')return true;
     if(typeof value==='number')return Number.isFinite(value)&&Math.abs(value)<=1_000_000;
     if(Array.isArray(value))return value.length<=40&&value.every(item=>safe(item,depth+1));
-    if(value&&typeof value==='object'&&depth<2&&Object.getPrototypeOf(value)===Object.prototype)return Object.keys(value).length<=40&&Object.keys(value).every(key=>/^[a-z][a-zA-Z0-9_-]{0,79}$/.test(key)&&!/^on/i.test(key)&&key!=='dangerouslySetInnerHTML'&&safe(value[key],depth+1));
+    if(value&&typeof value==='object'&&depth<MAX_ARCHIVED_PROP_DEPTH&&Object.getPrototypeOf(value)===Object.prototype)return Object.keys(value).length<=40&&Object.keys(value).every(key=>/^[a-z][a-zA-Z0-9_-]{0,79}$/.test(key)&&!/^on/i.test(key)&&key!=='dangerouslySetInnerHTML'&&safe(value[key],depth+1));
     return false;
   };
   const keys=Object.keys(input);

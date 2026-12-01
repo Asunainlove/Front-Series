@@ -3,6 +3,7 @@ import { resolvePreview } from './assemblyRuntime.js';
 import { getAdapter } from './adapterRegistry.js';
 import { references } from './catalog.js';
 import { sourceRecord, licenseUrl } from './sources.js';
+import { packJournalDocument } from './documentCodec.js';
 
 export function download(name, type, body) {
   const url = URL.createObjectURL(new Blob([body], { type }));
@@ -21,7 +22,7 @@ function listReferences(s) {
 
 export function manifest(s, journal) {
   return JSON.stringify(
-    {
+    packJournalDocument({
       schemaVersion: s.schemaVersion,
       distributionPolicy: 'public-registry-links',
       journal,
@@ -36,7 +37,7 @@ export function manifest(s, journal) {
         note: 'React Bits assets are distributed as official registry links; the target project installs them at assembly time.',
         noRemoteExecution: true
       }
-    },
+    }),
     null,
     2
   );

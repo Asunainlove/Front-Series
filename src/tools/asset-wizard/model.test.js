@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initial, update, resolve, restore } from './model.js';
+import { initial, MAX_LIBRARY_ASSETS, update, resolve, restore } from './model.js';
 import { getComponentCatalog } from '../../utils/catalog.js';
 import { componentMap } from '../../constants/Components.js';
 import { manifest, staticPreview } from './delivery.js';
@@ -279,6 +279,23 @@ test('JSON 往返保留版本和引用，导入不会采信覆盖的许可/布�
   assert.throws(() => restore(JSON.stringify({ ...raw, schemaVersion: 900 })));
   assert.throws(() => restore(JSON.stringify({ ...raw, journal: [save] })));
 });
+
+test('restore rejects malformed or oversized asset libraries before replay', () => {
+  const oversized = Array.from({ length: MAX_LIBRARY_ASSETS + 1 }, (_, index) => ({
+    assetId: `id-${index}`,
+    sourceId: 'Removed/OldAsset'
+  }));
+
+  assert.throws(
+    () => restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: oversized })),
+    /无法识别项目版本或历史格式/
+  );
+  assert.throws(
+    () => restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: {} })),
+    /无法识别项目版本或历史格式/
+  );
+});
+
 test('静态快照转义文本，保存方案后直接输出实现', () => {
   const s = run([...cmds, plan]);
   const html = staticPreview(s);
