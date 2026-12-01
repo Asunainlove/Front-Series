@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Support guide / 获取帮助
+    url: https://github.com/Asunainlove/Front-Series/blob/main/SUPPORT.md
+    about: Find help and choose the right issue form / 查看帮助并选择合适的反馈表单
+  - name: Contributing guide / 贡献指南
+    url: https://github.com/Asunainlove/Front-Series/blob/main/CONTRIBUTING.md
+    about: Read the English contribution guide / 查看英文贡献指南
+  - name: 中文贡献指南
+    url: https://github.com/Asunainlove/Front-Series/blob/main/CONTRIBUTING.zh-CN.md
+    about: 查看中文贡献与验证指南
+  - name: Code of Conduct / 社区行为准则
+    url: https://github.com/Asunainlove/Front-Series/blob/main/CODE_OF_CONDUCT.md
+    about: Read the community standards / 查看社区交流准则
+  - name: Private vulnerability report / 私下报告安全漏洞
+    url: https://github.com/Asunainlove/Front-Series/security/advisories/new
+    about: Do not post sensitive security reports publicly / 请勿公开提交敏感安全报告

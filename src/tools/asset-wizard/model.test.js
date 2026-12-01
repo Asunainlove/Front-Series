@@ -1,0 +1,288 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, update, resolve, restore } from './model.js';
+import { getComponentCatalog } from '../../utils/catalog.js';
+import { componentMap } from '../../constants/Components.js';
+import { manifest, staticPreview } from './delivery.js';
+import { references, getAdapter } from './catalog.js';
+import { sourceRecord, sourceSnapshotFor } from './sources.js';
+import { compareProject, migrateDocument } from './migration.js';
+
+const start = { type: 'start', name: '设计 <项目>', projectType: '作品集' };
+const save = { type: 'saveAsset', id: 'id-title', sourceId: 'local/heading', name: '标题 A', value: '<标题>' };
+const cmds = [
+  start,
+  save,
+  { type: 'reference', sourceId: 'TextAnimations/GradientText' },
+  { type: 'continue' },
+  { type: 'saveAsset', id: 'id-fade', sourceId: 'local/fade', name: '淡入', value: 320 },
+  { type: 'continue' },
+  { type: 'addPage', id: 'id-page', name: '首页' },
+  { type: 'addSlot', id: 'id-slot', pageId: 'id-page', role: 'heading' }
+];
+const plan = {
+  type: 'plan',
+  slotId: 'id-slot',
+  id: 'id-plan',
+  name: '蓝版',
+  componentId: 'id-title',
+  animationIds: ['id-fade']
+};
+const run = actions => actions.reduce(update, initial());
+
+test('初始化、资产阶段和显式跳过控制布局门禁', () => {
+  let s = initial();
+  for (const a of [{ type: 'visit', stage: 3 }, cmds[6], save, { type: 'continue' }]) assert.equal(update(s, a), s);
+  s = update(s, start);
+  assert.equal(update(s, { type: 'continue' }), s);
+  assert.equal(update(s, { type: 'continue', skip: 'false' }), s);
+  assert.throws(() =>
+    restore(JSON.stringify({ schemaVersion: 2, journal: [start, { type: 'continue', skip: 'false' }] }))
+  );
+  s = update(s, { type: 'continue', skip: true });
+  s = update(s, { type: 'continue', skip: true });
+  assert.deepEqual(s.decisions, { component: 'skipped', animation: 'skipped' });
+  assert.deepEqual(s.pages, []);
+  assert.equal(update(s, { type: 'continue' }), s);
+});
+test('公开资产可按固定 registry revision 保存；未知 source 与用户许可声明不受信任', () => {
+  const catalog = getComponentCatalog();
+  assert.ok(catalog.some(r => r.key === 'TextAnimations/GradientText' && typeof componentMap[r.slug] === 'function'));
+  const s = run([start]);
+  const linked = update(s, { ...save, sourceId: 'TextAnimations/GradientText', licenseStatus: 'verified' });
+  assert.equal(linked.componentAssets.length, 1);
+  assert.equal(linked.componentAssets[0].licenseStatus, 'MIT + Commons Clause');
+  assert.equal(linked.componentAssets[0].sourceVersion, sourceRecord('TextAnimations/GradientText').sourceVersion);
+  for (const sourceId of ['__proto__', 'arbitrary-url']) assert.equal(update(s, { ...save, sourceId }), s);
+});
+test('公开链接资产能编辑已识别参数且保持 assetId；未定义参数与变更摘要会被拒绝', () => {
+  const sourceId = 'Backgrounds/Antigravity',
+    source = sourceRecord(sourceId),
+    s = run([start]);
+  assert.ok(source.schema.complete);
+  const saved = update(s, {
+    type: 'saveReferenceAsset',
+    id: 'id-link',
+    sourceId,
+    name: '粒子背景',
+    variant: 'JS-CSS',
+    sourceVersion: source.sourceVersion,
+    integrity: source.integrity,
+    roles: ['background']
+  });
+  assert.equal(saved.componentAssets[0].props.count, 1500);
+  const edited = update(saved, {
+    type: 'editAsset',
+    id: 'id-link',
+    sourceId,
+    name: '粒子背景 2',
+    props: { count: 1800 }
+  });
+  assert.equal(edited.componentAssets[0].assetId, 'id-link');
+  assert.equal(edited.componentAssets[0].name, '粒子背景 2');
+  assert.equal(edited.componentAssets[0].props.count, 1800);
+  assert.equal(
+    update(saved, { type: 'editAsset', id: 'id-link', sourceId, name: '坏字段', props: { notAProp: 'x' } }),
+    saved
+  );
+  assert.equal(
+    update(saved, {
+      type: 'editAsset',
+      id: 'id-link',
+      sourceId,
+      name: '坏摘要',
+      sourceVersion: 'other',
+      props: { count: 1800 }
+    }),
+    saved
+  );
+});
+test('registry entry、fingerprint 和 variant 被 binding resolver 核验', () => {
+  const linkedRef = references.find(r => r.kind === 'component' && !getAdapter(r.sourceId) && r.entry);
+  assert.ok(linkedRef);
+  const state = run([
+    start,
+    {
+      type: 'saveReferenceAsset',
+      id: 'id-link',
+      sourceId: linkedRef.sourceId,
+      name: '链接组件',
+      variant: 'JS-CSS',
+      roles: ['card']
+    },
+    { type: 'continue' },
+    { type: 'continue', skip: true },
+    { type: 'addPage', id: 'id-page', name: '首页' },
+    { type: 'addSlot', id: 'id-slot', pageId: 'id-page', role: 'card' }
+  ]);
+  const asset = state.componentAssets[0],
+    slot = state.pages[0].slots[0];
+  const assigned = update(state, {
+    type: 'plan',
+    slotId: slot.id,
+    id: 'id-plan',
+    name: '公开链接',
+    componentId: asset.assetId,
+    animationIds: []
+  });
+  assert.ok(resolve(assigned, slot));
+  assert.equal(resolve({ ...assigned, componentAssets: [{ ...asset, integrity: 'tampered' }] }, slot), null);
+  assert.equal(resolve({ ...assigned, componentAssets: [{ ...asset, sourceVariant: 'TS-CSS' }] }, slot), null);
+});
+
+test('不完整 schema 不会自动生成可执行 adapter', () => {
+  assert.equal(getAdapter('TextAnimations/CircularText'), undefined);
+  const reference = references.find(item => item.sourceId === 'TextAnimations/CircularText');
+  assert.equal(reference?.previewStatus, 'installable-link');
+});
+
+test('未经本地核验的旧修订仅作原始数据；主动迁移副本才安装当前修订', () => {
+  const sourceId = 'Backgrounds/Antigravity',
+    current = sourceRecord(sourceId);
+  const oldSnapshot = {
+    ...sourceSnapshotFor(current),
+    sourceVersion: 'e'.repeat(40),
+    integrity: 'a'.repeat(64),
+    dependencies: ['@retired/public-package@^1.2.3']
+  };
+  const saveOld = {
+    type: 'saveReferenceAsset',
+    id: 'id-old-link',
+    sourceId,
+    name: '历史粒子背景',
+    variant: 'JS-CSS',
+    sourceVersion: oldSnapshot.sourceVersion,
+    integrity: oldSnapshot.integrity,
+    sourceSnapshot: oldSnapshot,
+    roles: ['background']
+  };
+  const archivedState = run([start, saveOld]);
+  assert.equal(archivedState.componentAssets.length, 1);
+  assert.deepEqual(archivedState.componentAssets[0].dependencies, oldSnapshot.dependencies);
+  assert.equal(resolve(archivedState, { id: 'id-slot', role: 'background' }), null);
+  const doc = {
+    schemaVersion: 2,
+    journal: [start, saveOld],
+    componentLibrary: [archivedState.componentAssets[0]]
+  };
+  const restored = restore(JSON.stringify(doc));
+  assert.equal(restored.state.componentAssets[0].archiveOnly, true);
+  assert.ok(compareProject(doc).some(change => change.item === sourceId + ' · sourceVersion'));
+  const legacyJournal = { ...saveOld };
+  delete legacyJournal.sourceSnapshot;
+  const restoredFromLibrary = restore(
+    JSON.stringify({
+      schemaVersion: 2,
+      journal: [start, legacyJournal],
+      componentLibrary: [
+        {
+          ...current,
+          ...oldSnapshot,
+          assetId: saveOld.id,
+          props: {},
+          roles: ['background'],
+          distributionStatus: 'registry-link',
+          previewStatus: 'installable-link'
+        }
+      ]
+    })
+  );
+  assert.equal(restoredFromLibrary.state.componentAssets[0].sourceVersion, oldSnapshot.sourceVersion);
+  assert.equal(restoredFromLibrary.state.componentAssets[0].archiveOnly, true);
+  const migrated = migrateDocument(doc);
+  assert.equal(migrated.state.componentAssets[0].assetId, 'id-old-link');
+  assert.equal(migrated.state.componentAssets[0].sourceVersion, current.sourceVersion);
+  assert.notEqual(migrated.state.componentAssets[0].sourceSnapshot.sourceVersion, oldSnapshot.sourceVersion);
+  const forged = {
+    ...saveOld,
+    sourceSnapshot: {
+      ...oldSnapshot,
+      pinnedUrl: 'https://attacker.invalid/component.json',
+      dependencies: ['attacker-package@1.0.0']
+    }
+  };
+  const forgedArchive = update(run([start]), forged).componentAssets[0];
+  assert.equal(forgedArchive.archiveOnly, true);
+  assert.doesNotMatch(forgedArchive.pinnedUrl, /attacker\.invalid/);
+});
+
+test('保存与收藏不产生绑定；不创建自动页面', () => {
+  const s = run(cmds.slice(0, 6));
+  assert.equal(s.componentAssets.length, 1);
+  assert.equal(s.animationAssets.length, 1);
+  assert.equal(s.pages.length, 0);
+  assert.deepEqual(s.bindings, {});
+  assert.equal(s.candidateSessions.component.length, 1);
+});
+test('保存的最新可预览方案直接渲染；没有组件或引用失效时不回退', () => {
+  const s = run([...cmds, plan]);
+  const slot = s.pages[0].slots[0];
+  assert.equal(s.bindings[slot.id].activeBindingPlanId, null);
+  assert.equal(resolve(s, slot).component.assetId, save.id);
+  assert.equal(resolve({ ...s, animationAssets: [] }, slot), null);
+  assert.equal(resolve({ ...s, componentAssets: [{ ...s.componentAssets[0], sourceVersion: 2 }] }, slot), null);
+  const emptyLatest = update(s, { ...plan, id: 'id-empty', componentId: null });
+  assert.equal(resolve(emptyLatest, slot), null);
+  const latest = update(emptyLatest, { ...plan, id: 'id-latest', name: '最新可预览方案' });
+  assert.equal(latest.bindings[slot.id].activeBindingPlanId, null);
+  assert.equal(resolve(latest, slot).component.assetId, save.id);
+  assert.equal(
+    resolve(
+      {
+        ...latest,
+        componentAssets: latest.componentAssets.map(asset =>
+          asset.assetId === save.id ? { ...asset, sourceVersion: 2 } : asset
+        )
+      },
+      slot
+    ),
+    null
+  );
+  const legacyPointerCannotSelectAnOlderPlan = {
+    ...emptyLatest,
+    bindings: { ...emptyLatest.bindings, [slot.id]: { ...emptyLatest.bindings[slot.id], activeBindingPlanId: plan.id } }
+  };
+  assert.equal(resolve(legacyPointerCannotSelectAnOlderPlan, slot), null);
+});
+test('断点布局、跨页槽位与方案各自独立', () => {
+  const s = run([...cmds, plan]);
+  const next = update(s, {
+    type: 'layout',
+    slotId: 'id-slot',
+    device: 'phone',
+    box: { x: 3, y: 4, w: 55, h: 30, props: 'bad' }
+  });
+  assert.deepEqual(next.layouts['id-slot'].phone, { x: 3, y: 4, w: 55, h: 30 });
+  assert.equal(next.layouts['id-slot'].desktop, s.layouts['id-slot'].desktop);
+  assert.equal(next.bindings, s.bindings);
+  assert.equal(next.pages, s.pages);
+  const two = update(next, { type: 'addPage', id: 'id-two', name: '第二页' });
+  const removed = update(two, { type: 'deletePage', pageId: 'id-page' });
+  assert.equal(removed.pages[0].id, 'id-two');
+  assert.deepEqual(removed.bindings, {});
+  assert.deepEqual(removed.layouts, {});
+});
+test('不兼容角色不能绑定，被任意方案引用的资产不能删除', () => {
+  const s = run([...cmds, plan]);
+  const extra = update(s, { ...cmds[7], id: 'id-search', role: 'search' });
+  assert.equal(update(extra, { ...plan, slotId: 'id-search' }), extra);
+  const prev = update(s, { type: 'visit', stage: 1 });
+  assert.equal(update(prev, { type: 'deleteAsset', id: save.id }), prev);
+});
+test('JSON 往返保留版本和引用，导入不会采信覆盖的许可/布局', () => {
+  const s = run(cmds),
+    raw = JSON.parse(manifest(s, cmds));
+  assert.equal(raw.referenceOnly[0].licenseStatus, 'MIT + Commons Clause');
+  raw.componentLibrary[0].sourceVersion = 999;
+  assert.deepEqual(restore(JSON.stringify(raw)).state, s);
+  assert.throws(() => restore('{'));
+  assert.throws(() => restore(JSON.stringify({ ...raw, schemaVersion: 900 })));
+  assert.throws(() => restore(JSON.stringify({ ...raw, journal: [save] })));
+});
+test('静态快照转义文本，保存方案后直接输出实现', () => {
+  const s = run([...cmds, plan]);
+  const html = staticPreview(s);
+  assert.match(html, /&lt;标题&gt;/);
+  assert.doesNotMatch(html, /<标题>/);
+  assert.match(html, /prefers-reduced-motion/);
+});

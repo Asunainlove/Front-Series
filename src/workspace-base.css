@@ -1,0 +1,12 @@
+@import 'tailwindcss' source(none);
+@import './css/fonts.css';
+@source './tools/asset-wizard';
+@source './content';
+
+:root {
+  color-scheme: dark;
+  background: #101411;
+  font-family: Geist, 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+}
+body { margin: 0; }
+#root { min-height: 100dvh; }

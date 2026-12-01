@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'codex/**'
+      - 'feat/**'
+      - 'fix/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify project
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.21.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit npm dependencies
+        run: npm run audit:security
+
+      - name: Check documentation and GitHub template formatting
+        run: npm run format:check
+
+      - name: Check documentation links
+        run: npm run docs:check
+
+      - name: Lint repository
+        run: npm run lint
+
+      - name: Test workbench and services
+        run: |
+          npm run test:workbench
+          npm run test:local-git-service
+          npm run test:workspace-service
+
+      - name: Test site and components
+        run: |
+          npm run test:prop-docs
+          npm run test:docs
+          npm run test:code-injection
+          npm run test:shape-magic
+          npm run test:boot
+          npm run test:seo
+
+      - name: Test media and sounds
+        run: |
+          npm run test:media
+          npm run test:sounds
+
+      - name: Build standalone workbench
+        run: npm run build:workspace
+
+      - name: Build full site
+        run: npm run build
+
+      - name: Set up Chrome for production route checks
+        id: production_chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          install-dependencies: true
+
+      - name: Check production route chunk boundaries
+        env:
+          WORKBENCH_CHROME: ${{ steps.production_chrome.outputs.chrome-path }}
+        run: npm run test:site:production:e2e -- dist
+
+  browser-acceptance:
+    name: Browser acceptance
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.21.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          install-dependencies: true
+
+      - name: Build standalone workbench
+        run: npm run build:workspace
+
+      - name: Run browser acceptance suites
+        env:
+          WORKBENCH_CHROME: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          npm run test:workbench:e2e
+          npm run test:workbench:account
+          npm run test:router:e2e
+          npm run test:workbench:preview -- dist-workspace

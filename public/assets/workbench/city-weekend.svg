@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="330" viewBox="0 0 660 330" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="20" y1="18" x2="628" y2="313" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4F0E8"/>
+      <stop offset="1" stop-color="#E6E8DC"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="420" y1="58" x2="567" y2="223" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F0BC8D"/>
+      <stop offset="1" stop-color="#E58C71"/>
+    </linearGradient>
+    <clipPath id="window"><rect x="0" y="0" width="660" height="330" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#window)">
+    <rect width="660" height="330" fill="url(#paper)"/>
+    <rect width="660" height="39" fill="#293A33"/>
+    <circle cx="25" cy="19.5" r="8" fill="#E8B985"/>
+    <path d="M21 20c2-4 6-4 8 0m-6 3 3-6 3 6" stroke="#293A33" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="42" y="23" fill="#F4F0E8" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.1">拾光　WEEKEND CITY CLUB</text>
+    <text x="475" y="23" fill="#D5DCCE" font-family="Arial,sans-serif" font-size="8">活动日程　路线　预约</text>
+    <text x="31" y="66" fill="#9A775E" font-family="Arial,sans-serif" font-size="8" font-weight="700" letter-spacing="2">A SMALL CITY WEEKEND · THIS SAT — SUN</text>
+    <text x="29" y="105" fill="#293A33" font-family="Georgia,'Noto Serif SC',serif" font-size="27" font-weight="600">周末，去城市里走走</text>
+    <text x="31" y="128" fill="#64746A" font-family="Arial,'Noto Sans SC',sans-serif" font-size="10">街区漫游 · 手作市集 · 河岸音乐</text>
+    <rect x="31" y="145" width="116" height="28" rx="14" fill="#34483D"/>
+    <text x="48" y="163" fill="#F7F2E8" font-family="Arial,'Noto Sans SC',sans-serif" font-size="9" font-weight="600">预约活动名额　↗</text>
+    <circle cx="509" cy="143" r="84" fill="url(#sun)"/>
+    <circle cx="509" cy="143" r="101" stroke="#8FA99A" stroke-opacity=".42" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <path d="M424 166c29-14 39-45 68-38s27 51 55 51 39-32 48-63" stroke="#F6E9D5" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+    <circle cx="426" cy="165" r="5" fill="#34483D" stroke="#F4F0E8" stroke-width="2"/>
+    <circle cx="492" cy="128" r="5" fill="#34483D" stroke="#F4F0E8" stroke-width="2"/>
+    <circle cx="547" cy="180" r="5" fill="#34483D" stroke="#F4F0E8" stroke-width="2"/>
+    <circle cx="594" cy="116" r="5" fill="#34483D" stroke="#F4F0E8" stroke-width="2"/>
+    <path d="M509 92c-10 0-18 8-18 18 0 13 18 30 18 30s18-17 18-30c0-10-8-18-18-18Z" fill="#F8F0E1"/>
+    <circle cx="509" cy="110" r="5" fill="#E28F72"/>
+    <rect x="31" y="198" width="285" height="93" rx="10" fill="#FBFAF5" stroke="#DCDDD3"/>
+    <text x="48" y="221" fill="#9B765D" font-family="Arial,sans-serif" font-size="8" font-weight="700" letter-spacing="1.5">SAT · 本周六</text>
+    <text x="48" y="242" fill="#34483D" font-family="Georgia,'Noto Serif SC',serif" font-size="13" font-weight="600">河岸漫游</text>
+    <text x="48" y="260" fill="#728077" font-family="Arial,'Noto Sans SC',sans-serif" font-size="8">10:30 集合　·　旧仓库出发</text>
+    <path d="M48 273h250" stroke="#E7E5DC"/>
+    <text x="190" y="221" fill="#9B765D" font-family="Arial,sans-serif" font-size="8" font-weight="700" letter-spacing="1.5">SUN · 本周日</text>
+    <text x="190" y="242" fill="#34483D" font-family="Georgia,'Noto Serif SC',serif" font-size="13" font-weight="600">慢闪市集</text>
+    <text x="190" y="260" fill="#728077" font-family="Arial,'Noto Sans SC',sans-serif" font-size="8">11:00—18:00　·　西岸草坪</text>
+    <rect x="334" y="198" width="295" height="93" rx="10" fill="#DDE6DC"/>
+    <text x="353" y="222" fill="#758478" font-family="Arial,sans-serif" font-size="8" font-weight="700" letter-spacing="1.4">A WALK WITH ROOM TO WANDER</text>
+    <text x="353" y="247" fill="#34483D" font-family="Georgia,'Noto Serif SC',serif" font-size="15" font-weight="600">把周末，留给偶遇</text>
+    <text x="353" y="267" fill="#66786D" font-family="Arial,'Noto Sans SC',sans-serif" font-size="8">免费场次 · 轻松走走 · 带上好奇心</text>
+  </g>
+</svg>

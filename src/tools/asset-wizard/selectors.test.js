@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { latestPlanFor, layoutFor, pageById, slotById, slotInPage } from './selectors.js';
+
+const state = {
+  pages: [
+    { id: 'page-a', slots: [{ id: 'slot-a', role: 'heading' }] },
+    { id: 'page-b', slots: [{ id: 'slot-b', role: 'card' }] }
+  ],
+  layouts: { 'slot-a': { desktop: { x: 1, y: 2, w: 3, h: 4 } } },
+  bindings: { 'slot-a': { activeBindingPlanId: 'plan-a', plans: [{ bindingPlanId: 'plan-a', name: 'A' }] } }
+};
+
+test('selectors keep page/slot/layout/binding queries pure and scoped', () => {
+  assert.equal(pageById(state, 'page-b').id, 'page-b');
+  assert.equal(slotById(state, 'slot-b').role, 'card');
+  assert.equal(slotInPage(state, 'page-a', 'slot-b'), null);
+  assert.deepEqual(layoutFor(state, 'slot-a', 'desktop'), { x: 1, y: 2, w: 3, h: 4 });
+  assert.equal(latestPlanFor(state, 'slot-a').name, 'A');
+  assert.equal(latestPlanFor(state, 'slot-b'), null);
+  const savedWithoutActivation = {
+    ...state,
+    bindings: { 'slot-a': { activeBindingPlanId: null, plans: [{ bindingPlanId: 'plan-b', name: '最后保存的预览' }] } }
+  };
+  assert.equal(latestPlanFor(savedWithoutActivation, 'slot-a').name, '最后保存的预览');
+});

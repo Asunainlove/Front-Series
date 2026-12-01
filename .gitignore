@@ -1,0 +1,65 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+components-mcp.json
+scripts/mcp.js
+
+node_modules
+dist
+dist-ssr
+*.local
+components.json
+public/default
+public/tailwind
+public/ts/default
+public/ts/tailwind
+
+# OG card design source
+scripts/og/
+
+# Local agent instructions and working files
+skills-lock.json
+AGENTS.md
+/AGENTS/
+.claude/
+.context/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.wrangler
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local workbench builds, drafts and authentication data
+/dist-*/
+/coverage/
+/test-results/
+/playwright-report/
+/projects/
+.local-git-service/
+/workbench-exports/
+.workbuddy/
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local development notes and comparison captures
+/AGENT.md
+/handoff.md
+/docs/workbench-gallery/before-*.png

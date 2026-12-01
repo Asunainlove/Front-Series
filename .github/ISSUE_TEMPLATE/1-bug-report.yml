@@ -1,0 +1,49 @@
+name: Bug report / 问题反馈
+description: Report a reproducible Front-Series problem / 报告可复现的问题
+title: '[Bug]: '
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Front-Series. Remove private project data, credentials, and share tokens from screenshots or logs.
+        感谢你帮助改进 Front-Series。请勿在截图或日志中包含私人项目数据、凭据或分享令牌。
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened? / 问题描述
+      description: Describe what you saw and what you expected. / 请描述实际结果和预期结果。
+      placeholder: Steps and expected behavior / 操作步骤及预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Provide the smallest reliable sequence. / 请提供最精简、可靠的复现步骤。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Front-Series revision / 项目版本
+      description: Branch, commit, or release if known. / 如已知，请填写分支、提交或版本。
+      placeholder: codex/... or commit SHA
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: OS, browser, and Node.js version. / 操作系统、浏览器和 Node.js 版本。
+      placeholder: Windows 11, Chrome, Node.js 22.21.0
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs / 截图或日志
+      description: Optional. Redact personal data, credentials, tokens, and private URLs. / 选填。请遮盖个人数据、凭据、令牌和私人链接。
+    validations:
+      required: false

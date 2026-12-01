@@ -1,0 +1,800 @@
+.fs-account {
+  display: contents;
+  color: #f1f5ec;
+  font-family:
+    Geist,
+    Segoe UI,
+    Microsoft YaHei,
+    system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+.fs-account-trigger,
+.fs-primary-button,
+.fs-secondary-button,
+.fs-icon-button,
+.fs-open-project,
+.fs-shared-view button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #435047;
+  border-radius: 7px;
+  background: #202721;
+  color: #e8eee5;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.fs-account-trigger:hover,
+.fs-secondary-button:hover,
+.fs-icon-button:hover,
+.fs-open-project:hover,
+.fs-shared-view button:hover {
+  border-color: #91a280;
+  background: #29332c;
+}
+.fs-account-trigger:focus-visible,
+.fs-primary-button:focus-visible,
+.fs-secondary-button:focus-visible,
+.fs-icon-button:focus-visible,
+.fs-open-project:focus-visible,
+.fs-account button:focus-visible,
+.fs-account input:focus-visible,
+.fs-shared-view button:focus-visible {
+  outline: 2px solid #c0ea96;
+  outline-offset: 2px;
+}
+.fs-primary-button {
+  border-color: #c0ea96;
+  background: #c0ea96;
+  color: #142015;
+}
+.fs-primary-button:hover {
+  border-color: #d2f5b3;
+  background: #d2f5b3;
+}
+.fs-account button:disabled,
+.fs-shared-view button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.fs-account-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(520px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-left: 1px solid #39453d;
+  background: #141a16;
+  color: #f1f5ec;
+  box-shadow: -20px 0 70px #0008;
+  scrollbar-color: #536054 #141a16;
+}
+.fs-account-dialog::backdrop {
+  background: #080c09a8;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.fs-account-dialog-inner {
+  display: grid;
+  align-content: start;
+  gap: 21px;
+  width: 100%;
+  min-height: 100%;
+  padding: 22px clamp(16px, 4vw, 28px) 28px;
+}
+.fs-account-header,
+.fs-account-heading,
+.fs-account-user,
+.fs-section-heading,
+.fs-current-meta,
+.fs-account-actions,
+.fs-share-url-row,
+.fs-share-footnote,
+.fs-cloud-item,
+.fs-auth-intro,
+.fs-account-notice,
+.fs-account-loading,
+.fs-account-empty,
+.fs-shared-header,
+.fs-shared-meta {
+  display: flex;
+  align-items: center;
+}
+.fs-account-header,
+.fs-section-heading,
+.fs-current-meta,
+.fs-share-footnote,
+.fs-shared-header {
+  justify-content: space-between;
+}
+.fs-account-heading {
+  gap: 11px;
+  min-width: 0;
+}
+.fs-account-mark,
+.fs-avatar,
+.fs-auth-icon,
+.fs-cloud-project-icon,
+.fs-shared-state-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #465344;
+  border-radius: 8px;
+  background: #252e27;
+  color: #c5e5aa;
+}
+.fs-account-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.fs-account-heading p,
+.fs-muted-copy,
+.fs-account-user small,
+.fs-cloud-project-copy small,
+.fs-share-footnote,
+.fs-auth-service-note {
+  margin: 4px 0 0;
+  color: #aab6aa;
+  font-size: 11px;
+}
+.fs-icon-button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.fs-account-user {
+  gap: 11px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #303b33;
+  border-radius: 8px;
+  background: #1a211c;
+}
+.fs-account-user-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.fs-account-user-copy strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 620;
+}
+.fs-signout {
+  min-height: 34px;
+}
+.fs-current-project,
+.fs-cloud-projects {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.fs-current-project {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #303b33;
+}
+.fs-section-heading > div {
+  min-width: 0;
+}
+.fs-eyebrow {
+  margin: 0 0 3px;
+  color: #99a697;
+  font-size: 9px;
+  font-weight: 700;
+}
+.fs-section-heading h3 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.fs-stage-label {
+  flex: 0 0 auto;
+  max-width: 42%;
+  padding: 4px 7px;
+  border: 1px solid #465344;
+  border-radius: 5px;
+  color: #b8c6b5;
+  font-size: 10px;
+  text-align: center;
+}
+.fs-current-meta {
+  gap: 10px;
+  color: #aab6aa;
+  font-size: 10px;
+}
+.fs-current-meta > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fs-current-meta .is-saved {
+  color: #bfe99b;
+}
+.fs-current-meta .is-unsaved {
+  color: #e8be83;
+}
+.fs-account-actions {
+  gap: 9px;
+}
+.fs-account-actions > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.fs-inline-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: #f0c28e;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.fs-inline-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.fs-share-confirm,
+.fs-share-result {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #465344;
+  border-radius: 7px;
+  background: #1a211c;
+}
+.fs-share-confirm strong,
+.fs-share-result > label {
+  font-size: 12px;
+  font-weight: 650;
+}
+.fs-share-confirm p {
+  margin: 0;
+  color: #b9c3b7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.fs-share-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fs-share-url-row {
+  gap: 6px;
+  min-width: 0;
+}
+.fs-share-url-row input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #39453d;
+  border-radius: 6px;
+  background: #101511;
+  color: #dbe5d8;
+  font:
+    11px/1.3 Geist Mono,
+    Consolas,
+    monospace;
+}
+.fs-share-footnote {
+  gap: 10px;
+  color: #aab6aa;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.fs-share-footnote span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fs-share-footnote button,
+.fs-auth-switch button {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #c7e9a7;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.fs-cloud-heading {
+  margin-bottom: 1px;
+}
+.fs-cloud-heading h3 span {
+  margin-left: 4px;
+  color: #9ca99b;
+  font-size: 11px;
+  font-weight: 500;
+}
+.fs-project-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid #3d4940;
+  border-radius: 7px;
+  background: #101511;
+  color: #aab6aa;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.fs-project-search:focus-within {
+  border-color: #a9c58d;
+  box-shadow: 0 0 0 3px #c0ea9614;
+}
+.fs-project-search > svg {
+  flex: 0 0 auto;
+}
+.fs-project-search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f1f5ec;
+  font: inherit;
+  font-size: 12px;
+}
+.fs-project-search input::placeholder {
+  color: #879387;
+}
+.fs-project-search input:focus-visible {
+  outline: none;
+}
+.fs-project-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.fs-project-search button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #b5c0b2;
+  cursor: pointer;
+}
+.fs-cloud-list {
+  display: grid;
+  gap: 5px;
+  max-height: min(34vh, 320px);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fs-cloud-item {
+  gap: 10px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #2d3830;
+  border-radius: 7px;
+  background: #191f1b;
+}
+.fs-cloud-project-icon {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  border-color: #374239;
+  background: #222a24;
+}
+.fs-cloud-project-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.fs-cloud-project-copy strong {
+  overflow: hidden;
+  color: #edf2e9;
+  font-size: 12px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-cloud-project-copy small {
+  margin: 0;
+  font-size: 10px;
+}
+.fs-open-project {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding-inline: 10px;
+}
+.fs-account-empty,
+.fs-account-loading {
+  justify-content: center;
+  gap: 9px;
+  min-height: 74px;
+  padding: 14px;
+  border: 1px dashed #39453d;
+  border-radius: 7px;
+  color: #9eaa9e;
+}
+.fs-account-empty p {
+  max-width: 310px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.fs-account-loading {
+  border: 0;
+  background: #1a211c;
+  font-size: 11px;
+}
+.fs-account-loading svg {
+  flex: 0 0 auto;
+}
+@keyframes fs-account-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fs-auth-panel {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding-top: 9px;
+}
+.fs-auth-intro {
+  align-items: flex-start;
+  gap: 12px;
+}
+.fs-auth-icon {
+  flex-basis: 42px;
+  width: 42px;
+  height: 42px;
+}
+.fs-auth-intro > div {
+  min-width: 0;
+}
+.fs-auth-intro h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.fs-auth-intro p:last-child {
+  margin: 5px 0 0;
+  color: #aab6aa;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.fs-auth-form {
+  display: grid;
+  gap: 13px;
+}
+.fs-auth-form label {
+  display: grid;
+  gap: 6px;
+  color: #c5cec2;
+  font-size: 11px;
+  font-weight: 600;
+}
+.fs-auth-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid #3d4940;
+  border-radius: 6px;
+  background: #101511;
+  color: #f1f5ec;
+  font: inherit;
+  font-size: 13px;
+}
+.fs-auth-form input:focus {
+  border-color: #a9c58d;
+  outline: 2px solid #c0ea9625;
+}
+.fs-auth-submit {
+  width: 100%;
+  margin-top: 3px;
+}
+.fs-auth-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  color: #aab6aa;
+  font-size: 11px;
+}
+.fs-auth-service-note {
+  color: #e8be83;
+  text-align: center;
+}
+.fs-account-notice {
+  gap: 8px;
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid #39503a;
+  border-radius: 6px;
+  background: #1c2a1d;
+  color: #c7e9ad;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.fs-account-notice svg {
+  flex: 0 0 auto;
+}
+.fs-account-notice.is-error {
+  border-color: #67483c;
+  background: #30221d;
+  color: #f0bd9b;
+}
+.fs-shared-view {
+  --fs-preview-ink: #f0f4ed;
+  --fs-preview-muted: #a5b0a5;
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  min-height: 100dvh;
+  overflow: auto;
+  background: #101511;
+  color: var(--fs-preview-ink);
+  font:
+    13px/1.45 Geist,
+    Segoe UI,
+    Microsoft YaHei,
+    system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+.fs-shared-header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  gap: 12px;
+  min-height: 66px;
+  padding: 10px clamp(14px, 3vw, 36px);
+  border-bottom: 1px solid #333e35;
+  background: #151b17f5;
+}
+.fs-shared-view .fs-shared-back {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding-inline: 9px;
+}
+.fs-shared-view .fs-shared-refresh {
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.fs-shared-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.fs-shared-title > p {
+  margin: 0 0 2px;
+  color: #9daa9b;
+  font-size: 8px;
+  font-weight: 720;
+}
+.fs-shared-title > p span {
+  margin-left: 5px;
+  color: #c5e5aa;
+}
+.fs-shared-title h1 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 640;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-shared-meta {
+  flex-wrap: wrap;
+  gap: 9px 15px;
+  min-height: 36px;
+  padding: 6px clamp(14px, 3vw, 36px);
+  border-bottom: 1px solid #29332b;
+  color: var(--fs-preview-muted);
+  font-size: 10px;
+}
+.fs-shared-meta > span:first-child,
+.fs-live-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fs-shared-meta time {
+  margin-left: auto;
+}
+.fs-live-refresh {
+  color: #c5e5aa;
+}
+.fs-shared-canvas {
+  width: min(100%, 590px);
+  margin: 0 auto;
+  padding: 24px 16px 30px;
+}
+.fs-shared-page-title {
+  margin: 0 0 16px;
+}
+.fs-shared-page-title > span {
+  color: #9daa9b;
+  font-size: 10px;
+}
+.fs-shared-page-title h2 {
+  margin: 3px 0 0;
+  color: #f0f4ed;
+  font-size: 21px;
+  font-weight: 650;
+}
+.fs-shared-canvas .wb {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--fs-preview-ink);
+}
+.fs-shared-canvas .wb-pages.is-final {
+  display: block;
+}
+.fs-shared-canvas .wb-pages.is-final .wb-page-list {
+  margin: 0 auto 12px;
+  width: min(100%, 390px);
+}
+.fs-shared-footer {
+  width: min(100%, 590px);
+  margin: auto auto 0;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  color: #89958a;
+  font-size: 10px;
+  text-align: center;
+}
+.fs-shared-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 1;
+  gap: 9px;
+  min-height: 300px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.fs-shared-state-icon {
+  width: 46px;
+  height: 46px;
+  border-color: #435047;
+  background: #1d251f;
+}
+.fs-shared-state h2 {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+.fs-shared-state p {
+  max-width: 370px;
+  margin: 0;
+  color: var(--fs-preview-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.fs-shared-state.is-error .fs-shared-state-icon {
+  border-color: #67483c;
+  background: #30221d;
+  color: #efb999;
+}
+.fs-shared-state.is-error h2 {
+  color: #f0c1a4;
+}
+.fs-shared-state.is-error button {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .fs-account-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    height: min(94dvh, 920px);
+    border: 1px solid #39453d;
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -20px 70px #0008;
+  }
+  .fs-account-dialog-inner {
+    gap: 17px;
+    padding: 14px 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .fs-account-header {
+    min-height: 42px;
+  }
+  .fs-account-actions {
+    align-items: stretch;
+  }
+  .fs-account-actions > button {
+    min-height: 42px;
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+  .fs-cloud-list {
+    max-height: min(27vh, 250px);
+  }
+  .fs-shared-header {
+    min-height: 58px;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .fs-shared-view .fs-shared-back {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+  .fs-shared-view .fs-shared-back svg {
+    flex: 0 0 auto;
+  }
+  .fs-shared-title h1 {
+    max-width: 56vw;
+    margin-inline: auto;
+    font-size: 13px;
+  }
+  .fs-shared-meta {
+    gap: 7px 10px;
+    font-size: 9px;
+  }
+  .fs-shared-meta time {
+    width: 100%;
+    margin-left: 0;
+  }
+  .fs-shared-canvas {
+    width: 100%;
+    padding: 16px 10px 22px;
+  }
+  .fs-shared-page-title {
+    margin-bottom: 12px;
+  }
+  .fs-shared-page-title h2 {
+    font-size: 18px;
+  }
+  .fs-account-notice {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-account *,
+  .fs-account *:before,
+  .fs-account *:after,
+  .fs-shared-view *,
+  .fs-shared-view *:before,
+  .fs-shared-view *:after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
