@@ -15,7 +15,7 @@ import { workbenchHistory } from '../local-git-service/vitePlugin.js';
 import { staticPreview } from '../src/tools/asset-wizard/delivery.js';
 import { exportPackage, readPackage } from '../src/tools/asset-wizard/archive.js';
 import { assemblyExamples } from '../src/tools/asset-wizard/studioExample.js';
-import { initial, update } from '../src/tools/asset-wizard/model.js';
+import { initial, update, VERSION } from '../src/tools/asset-wizard/model.js';
 import { PROJECT_TYPE_OPTIONS } from '../src/tools/asset-wizard/projectTypes.js';
 import { buildInstallPlan } from '../src/tools/asset-wizard/installPlan.js';
 import { installer } from '../src/tools/asset-wizard/installerTemplate.js';
@@ -33,6 +33,90 @@ const run = (args, cwd) =>
       code === 0 ? resolve() : reject(Error('Command failed: ' + args[0] + ' (' + code + ')'))
     );
   });
+
+async function verifySavedAssetPagination(browser, url, log) {
+  const context = await browser.newContext({
+    viewport: { width: 1300, height: 900 },
+    reducedMotion: 'reduce'
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(25000);
+    const journal = [{ type: 'start', name: '素材分页验收', projectType: '作品集' }];
+    for (let index = 0; index < 49; index++) {
+      journal.push({
+        type: 'saveAsset',
+        id: `id-paged-${index}`,
+        sourceId: 'local/heading',
+        name: `分页资产 ${index + 1}`,
+        value: `标题 ${index + 1}`
+      });
+    }
+    const draft = {
+      workspaceId: 'wb-01234567-89ab-cdef-0123-456789abcdef',
+      name: '素材分页验收',
+      projectType: '作品集',
+      stage: 1,
+      schemaVersion: VERSION,
+      journal,
+      updatedAt: Date.now(),
+      deletedAt: null
+    };
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
+    await page.evaluate(
+      ({ id, value }) =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('react-bits-design-workbench', 2);
+          request.onupgradeneeded = () => {
+            const database = request.result;
+            if (!database.objectStoreNames.contains('drafts')) database.createObjectStore('drafts');
+            if (!database.objectStoreNames.contains('archives')) database.createObjectStore('archives');
+          };
+          request.onerror = () => reject(request.error || Error('Could not open the workbench database'));
+          request.onsuccess = () => {
+            const database = request.result;
+            const transaction = database.transaction('drafts', 'readwrite');
+            transaction.objectStore('drafts').put(value, id);
+            transaction.oncomplete = () => {
+              database.close();
+              resolve();
+            };
+            const fail = () => {
+              database.close();
+              reject(transaction.error || Error('Could not seed the workbench draft'));
+            };
+            transaction.onerror = fail;
+            transaction.onabort = fail;
+          };
+        }),
+      { id: draft.workspaceId, value: draft }
+    );
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const project = page.locator('.wb-project-open').filter({ hasText: '素材分页验收' });
+    await project.waitFor();
+    await project.click();
+
+    const saved = page.locator('.wb-saved');
+    const list = saved.locator('.wb-asset-list');
+    const pager = saved.getByRole('navigation', { name: '已保存资产分页' });
+    await saved.getByRole('heading', { name: '已保存资产 · 49', exact: true }).waitFor();
+    assert.equal(await list.locator('li').count(), 48);
+    await pager.getByText('1 / 2 · 共 49 项', { exact: true }).waitFor();
+    await pager.getByRole('button', { name: '下一页', exact: true }).click();
+    await pager.getByText('2 / 2 · 共 49 项', { exact: true }).waitFor();
+    assert.equal(await list.locator('li').count(), 1);
+
+    await list.locator('li').last().getByRole('button', { name: '移除', exact: true }).click();
+    await saved.getByRole('heading', { name: '已保存资产 · 48', exact: true }).waitFor();
+    assert.equal(await list.locator('li').count(), 48);
+    await pager.waitFor({ state: 'detached' });
+    assert.equal(await pager.count(), 0);
+    log('saved-asset paging shows 48 + 1 items and clamps after deletion');
+  } finally {
+    await context.close();
+  }
+}
 
 async function checkDeliveredBoard(page, selector) {
   for (const [width, expected] of [
@@ -269,6 +353,7 @@ try {
   const url = 'http://127.0.0.1:' + vite.httpServer.address().port + '/asset-wizard';
   const button = (name, within = page) => within.getByRole('button', { name, exact: true });
   const step = n => page.getByRole('navigation', { name: '主流程' }).getByRole('button').nth(n);
+  await verifySavedAssetPagination(browser, url, log);
   const history = page
     .locator('details')
     .filter({ has: page.locator('summary', { hasText: '项目 Git 历史' }) })

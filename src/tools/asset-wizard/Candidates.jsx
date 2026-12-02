@@ -141,7 +141,7 @@ export default function Candidates({ state, send }) {
           ))}
         </ul>
         {savedPageCount > 1 && (
-          <div className="wb-row wb-pagination" aria-label="已保存资产分页">
+          <nav className="wb-row wb-pagination" aria-label="已保存资产分页">
             <button type="button" disabled={!currentSavedPage} onClick={() => setSavedPage(currentSavedPage - 1)}>
               上一页
             </button>
@@ -155,7 +155,7 @@ export default function Candidates({ state, send }) {
             >
               下一页
             </button>
-          </div>
+          </nav>
         )}
         {activeEditor && (
           <SavedEditor
