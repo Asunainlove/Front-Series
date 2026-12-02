@@ -30,6 +30,13 @@ const plan = {
 };
 const run = actions => actions.reduce(update, initial());
 
+function seededRandom(seed) {
+  let value = seed >>> 0;
+  return () => (value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+}
+
+const choose = (random, values) => values[Math.floor(random() * values.length)];
+
 test('unrelated reducer events do not scan page or slot state', () => {
   const pages = new Proxy([], {
     get(target, property, receiver) {
@@ -353,6 +360,115 @@ test('restore page replay matches reducer semantics across slot, layout, plan an
       ),
     /addPage/
   );
+});
+
+test('indexed replay matches reducer semantics across seeded asset, page, slot, and plan lifecycles', () => {
+  const coverage = new Map();
+
+  for (const seed of [7, 83, 2026, 12002, 49157, 65521]) {
+    const random = seededRandom(seed);
+    const journal = [];
+    let state = initial();
+    let serial = 0;
+    const nextId = kind => `id-fuzz-${seed}-${kind}-${serial++}`;
+    const apply = action => {
+      const next = update(state, action, { replaying: true });
+      if (next === state) return false;
+      state = next;
+      journal.push(action);
+      coverage.set(action.type, (coverage.get(action.type) || 0) + 1);
+      return true;
+    };
+
+    assert.ok(apply({ type: 'start', name: `Fuzz project ${seed}`, projectType: '作品集' }));
+    const headingId = nextId('heading');
+    const reusedId = nextId('reused');
+    const fadeId = nextId('fade');
+    const riseId = nextId('rise');
+    assert.ok(apply({ type: 'saveAsset', id: headingId, sourceId: 'local/heading', name: 'Heading', value: 'Title' }));
+    assert.ok(
+      apply({ type: 'saveAsset', id: reusedId, sourceId: 'local/heading', name: 'Before delete', value: 'Old' })
+    );
+    assert.ok(apply({ type: 'deleteAsset', id: reusedId }));
+    assert.ok(apply({ type: 'saveAsset', id: reusedId, sourceId: 'local/heading', name: 'Reused ID', value: 'New' }));
+    assert.ok(apply({ type: 'continue' }));
+    assert.ok(apply({ type: 'saveAsset', id: fadeId, sourceId: 'local/fade', name: 'Fade', value: 320 }));
+    assert.ok(apply({ type: 'saveAsset', id: riseId, sourceId: 'local/rise', name: 'Rise', value: 280 }));
+    assert.ok(apply({ type: 'continue' }));
+
+    for (let step = 0; step < 240; step++) {
+      const pages = state.pages;
+      const page = pages.length ? choose(random, pages) : null;
+      const slots = pages.flatMap(current => current.slots.map(slot => ({ page: current, slot })));
+      const pair = slots.length ? choose(random, slots) : null;
+      const operation = Math.floor(random() * 10);
+      let action;
+
+      if (operation <= 1 || !page) {
+        action = { type: 'addPage', id: nextId('page'), name: `Page ${step}` };
+      } else if (operation === 2 || (operation === 8 && pages.length <= 1)) {
+        action = {
+          type: 'addSlot',
+          id: nextId('slot'),
+          pageId: page.id,
+          role: choose(random, ['heading', 'search', 'subscribe', 'card', 'button', 'background', 'control', 'status']),
+          name: `Slot ${step}`
+        };
+      } else if (operation === 3) {
+        action = {
+          type: 'duplicatePage',
+          id: nextId('copy'),
+          pageId: page.id,
+          name: `Copy ${step}`,
+          slotIds: page.slots.map(() => nextId('copy-slot'))
+        };
+      } else if (operation === 4 && pair) {
+        action = { type: 'renamePage', pageId: pair.page.id, name: `Renamed ${step}` };
+      } else if (operation === 5 && pair) {
+        action = {
+          type: 'layout',
+          slotId: pair.slot.id,
+          device: choose(random, ['desktop', 'tablet', 'phone']),
+          box: {
+            x: Math.floor(random() * 120) - 10,
+            y: Math.floor(random() * 120) - 10,
+            w: Math.floor(random() * 110),
+            h: Math.floor(random() * 110)
+          }
+        };
+      } else if ((operation === 6 || operation === 9) && pair) {
+        action = {
+          type: 'plan',
+          slotId: pair.slot.id,
+          id: nextId('plan'),
+          name: `Plan ${step}`,
+          componentId: pair.slot.role === 'heading' && random() < 0.5 ? headingId : null,
+          animationIds: random() < 0.5 ? [fadeId] : random() < 0.5 ? [riseId, fadeId] : []
+        };
+      } else if (operation === 7 && pair) {
+        action = { type: 'deleteSlot', pageId: pair.page.id, slotId: pair.slot.id };
+      } else if (operation === 8 && pages.length > 1) {
+        action = { type: 'deletePage', pageId: page.id };
+      }
+
+      if (action) apply(action);
+    }
+
+    assert.deepEqual(replayJournal(journal), state, `indexed replay differed for seed ${seed}`);
+  }
+
+  for (const type of [
+    'addPage',
+    'addSlot',
+    'duplicatePage',
+    'renamePage',
+    'layout',
+    'plan',
+    'deleteSlot',
+    'deletePage'
+  ]) {
+    assert.ok(coverage.get(type) > 0, `random histories exercised ${type}`);
+  }
 });
 
 test('JSON 往返保留版本和引用，导入不会采信覆盖的许可/布局', () => {

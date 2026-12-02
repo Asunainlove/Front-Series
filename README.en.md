@@ -268,6 +268,8 @@ npm run build:workspace
 npm run build
 ```
 
+The workbench reducer also has deterministic seeded lifecycle differential tests for asset deletion and ID reuse, page duplication, slots, breakpoint layouts, and multi-plan replay. Each history is built with the ordinary reducer and its final state is checked against indexed replay, guarding history semantics during performance changes.
+
 When Chrome/Chromium is available, you can also run:
 
 ```bash

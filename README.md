@@ -268,6 +268,8 @@ npm run build:workspace
 npm run build
 ```
 
+工作台 reducer 还包含固定随机种子的生命周期差分测试，覆盖资产删除与 ID 重用、页面复制、槽位、断点布局和多方案回放；每组历史都用普通 reducer 建立基准，并核对索引回放的最终状态，防止性能优化改变历史语义。
+
 需要 Chrome/Chromium 时，还可以运行：
 
 ```bash
