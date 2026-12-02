@@ -49,6 +49,8 @@ const addedPage = (state, action, hasPageId = id => state.pages.some(page => pag
   if (state.stage !== 3 || !idOK(action.id) || !text(action.name) || hasPageId(action.id)) return null;
   return { id: action.id, name: text(action.name), slots: [] };
 };
+const pageAt = (state, id, index) => (index ? index.get(id) || null : pageById(state, id));
+const slotAt = (state, id, index) => (index ? index.get(id) || null : slotById(state, id));
 export const uid = () => `id-${uuid()}`;
 export function initial(schemaVersion = VERSION) {
   return {
@@ -164,6 +166,9 @@ export function update(s, a, options = {}) {
   if (!a || typeof a !== 'object') return s;
   const replaying = options?.replaying === true;
   const replayIndex = options?.[REPLAY_INDEX];
+  const replayAssets = replayIndex?.assets;
+  const replayPages = replayIndex?.pages;
+  const replaySlots = replayIndex?.slots;
   const kind = s.stage === 1 ? 'component' : s.stage === 2 ? 'animation' : null;
   switch (a.type) {
     case 'start': {
@@ -205,10 +210,10 @@ export function update(s, a, options = {}) {
     case 'editAsset': {
       if (!kind || !idOK(a.id) || !text(a.name)) return s;
       const key = kind + 'Assets';
-      const indexed = replayIndex?.get(a.id);
+      const indexed = replayAssets?.get(a.id);
       const old =
         a.type === 'editAsset'
-          ? replayIndex
+          ? replayAssets
             ? indexed?.kind === kind
               ? indexed.asset
               : null
@@ -218,8 +223,8 @@ export function update(s, a, options = {}) {
         a.type === 'editAsset'
           ? !old
           : (!replaying && s.componentAssets.length + s.animationAssets.length >= MAX_LIBRARY_ASSETS) ||
-            (replayIndex
-              ? replayIndex.has(a.id)
+            (replayAssets
+              ? replayAssets.has(a.id)
               : s.componentAssets.some(x => x.assetId === a.id) || s.animationAssets.some(x => x.assetId === a.id))
       )
         return s;
@@ -256,43 +261,49 @@ export function update(s, a, options = {}) {
           Object.assign(old, next);
         } else {
           s[key].push(next);
-          replayIndex.set(a.id, { kind, asset: next });
+          replayAssets.set(a.id, { kind, asset: next });
         }
         return { ...s };
       }
       return { ...s, [key]: old ? s[key].map(x => (x === old ? next : x)) : [...s[key], next] };
     }
     case 'deleteAsset': {
-      const indexed = replayIndex?.get(a.id);
+      const indexed = replayAssets?.get(a.id);
       if (
         !kind ||
-        (replayIndex ? indexed?.kind !== kind : !getAssets(s, kind).some(x => x.assetId === a.id)) ||
+        (replayAssets ? indexed?.kind !== kind : !getAssets(s, kind).some(x => x.assetId === a.id)) ||
         Object.values(s.bindings).some(b =>
           b.plans.some(p => p.componentAssetId === a.id || p.animationAssetIds.includes(a.id))
         )
       )
         return s;
-      if (replayIndex) replayIndex.delete(a.id);
+      if (replayIndex) replayAssets.delete(a.id);
       return { ...s, [`${kind}Assets`]: getAssets(s, kind).filter(x => x.assetId !== a.id) };
     }
     case 'addPage': {
-      const page = addedPage(s, a);
-      return page ? { ...s, pages: [...s.pages, page] } : s;
+      const page = addedPage(s, a, replayPages ? id => replayPages.has(id) : undefined);
+      if (!page) return s;
+      if (replayPages) {
+        s.pages.push(page);
+        replayPages.set(page.id, page);
+        return { ...s };
+      }
+      return { ...s, pages: [...s.pages, page] };
     }
     case 'duplicatePage': {
-      const page = pageById(s, a.pageId);
+      const page = pageAt(s, a.pageId, replayPages);
       if (
         s.stage !== 3 ||
         !page ||
         !idOK(a.id) ||
-        s.pages.some(p => p.id === a.id) ||
+        (replayPages ? replayPages.has(a.id) : s.pages.some(p => p.id === a.id)) ||
         !Array.isArray(a.slotIds) ||
         a.slotIds.length !== page.slots.length ||
         new Set(a.slotIds).size !== a.slotIds.length
       )
         return s;
-      if (a.slotIds.some(id => !idOK(id))) return s;
-      if (a.slotIds.length) {
+      if (a.slotIds.some(id => !idOK(id) || (replaySlots && replaySlots.has(id)))) return s;
+      if (!replaySlots && a.slotIds.length) {
         const existingSlotIds = new Set();
         for (const existingPage of s.pages) {
           for (const slot of Array.isArray(existingPage?.slots) ? existingPage.slots : []) {
@@ -301,25 +312,34 @@ export function update(s, a, options = {}) {
         }
         if (a.slotIds.some(id => existingSlotIds.has(id))) return s;
       }
-      const layouts = { ...s.layouts },
-        bindings = { ...s.bindings };
+      const layouts = replayIndex ? s.layouts : { ...s.layouts };
+      const bindings = replayIndex ? s.bindings : { ...s.bindings };
       const slots = page.slots.map((slot, i) => {
         const id = a.slotIds[i];
         layouts[id] = structuredClone(s.layouts[slot.id]);
         if (s.bindings[slot.id]) bindings[id] = structuredClone(s.bindings[slot.id]);
         return { ...slot, id };
       });
-      return {
-        ...s,
-        layouts,
-        bindings,
-        pages: [...s.pages, { id: a.id, name: text(a.name) || text(page.name + ' 副本'), slots }]
-      };
+      const copy = { id: a.id, name: text(a.name) || text(page.name + ' 副本'), slots };
+      if (replayIndex) {
+        for (const slot of slots) replaySlots.set(slot.id, slot);
+        s.pages.push(copy);
+        replayPages.set(copy.id, copy);
+        return { ...s };
+      }
+      return { ...s, layouts, bindings, pages: [...s.pages, copy] };
     }
     case 'deleteSlot': {
-      const page = pageById(s, a.pageId);
-      const slot = slotById(s, a.slotId);
+      const page = pageAt(s, a.pageId, replayPages);
+      const slot = slotAt(s, a.slotId, replaySlots);
       if (s.stage !== 3 || !page || !slot || !page.slots.includes(slot)) return s;
+      if (replayIndex) {
+        page.slots.splice(page.slots.indexOf(slot), 1);
+        delete s.layouts[slot.id];
+        delete s.bindings[slot.id];
+        replaySlots.delete(slot.id);
+        return { ...s };
+      }
       const layouts = { ...s.layouts },
         bindings = { ...s.bindings };
       delete layouts[slot.id];
@@ -332,14 +352,27 @@ export function update(s, a, options = {}) {
       };
     }
     case 'renamePage': {
-      const page = pageById(s, a.pageId);
-      return s.stage === 3 && page && text(a.name)
-        ? { ...s, pages: s.pages.map(p => (p !== page ? p : { ...p, name: text(a.name) })) }
-        : s;
+      const page = pageAt(s, a.pageId, replayPages);
+      if (s.stage !== 3 || !page || !text(a.name)) return s;
+      if (replayIndex) {
+        page.name = text(a.name);
+        return { ...s };
+      }
+      return { ...s, pages: s.pages.map(p => (p !== page ? p : { ...p, name: text(a.name) })) };
     }
     case 'deletePage': {
-      const page = pageById(s, a.pageId);
+      const page = pageAt(s, a.pageId, replayPages);
       if (s.stage !== 3 || !page) return s;
+      if (replayIndex) {
+        for (const { id } of page.slots) {
+          delete s.layouts[id];
+          delete s.bindings[id];
+          replaySlots.delete(id);
+        }
+        s.pages.splice(s.pages.indexOf(page), 1);
+        replayPages.delete(page.id);
+        return { ...s, unlocked: s.pages.length === 0 ? 3 : s.unlocked };
+      }
       const layouts = { ...s.layouts },
         bindings = { ...s.bindings };
       page.slots.forEach(({ id }) => {
@@ -355,8 +388,15 @@ export function update(s, a, options = {}) {
       };
     }
     case 'addSlot': {
-      const page = pageById(s, a.pageId);
-      if (s.stage !== 3 || !page || !own(ROLES, a.role) || !idOK(a.id) || slotById(s, a.id)) return s;
+      const page = pageAt(s, a.pageId, replayPages);
+      if (
+        s.stage !== 3 ||
+        !page ||
+        !own(ROLES, a.role) ||
+        !idOK(a.id) ||
+        (replaySlots ? replaySlots.has(a.id) : slotById(s, a.id))
+      )
+        return s;
       const node = { id: a.id, role: a.role, name: text(a.name) || ROLES[a.role] };
       const boxes = Object.fromEntries(
         Object.keys(DEVICES).map(d => [
@@ -364,6 +404,12 @@ export function update(s, a, options = {}) {
           { x: 5, y: 5 + (page.slots.length % 4) * 22, w: d === 'phone' ? 90 : 54, h: 16 }
         ])
       );
+      if (replayIndex) {
+        page.slots.push(node);
+        s.layouts[node.id] = boxes;
+        replaySlots.set(node.id, node);
+        return { ...s };
+      }
       return {
         ...s,
         pages: s.pages.map(p => (p === page ? { ...page, slots: [...page.slots, node] } : p)),
@@ -371,23 +417,37 @@ export function update(s, a, options = {}) {
       };
     }
     case 'layout': {
-      const slot = slotById(s, a.slotId);
+      const slot = slotAt(s, a.slotId, replaySlots);
       const box = rect(a.box);
       if (s.stage !== 3 || !slot || !own(DEVICES, a.device) || !box) return s;
+      if (replayIndex) {
+        s.layouts[slot.id] = { ...s.layouts[slot.id], [a.device]: box };
+        return { ...s };
+      }
       return { ...s, layouts: { ...s.layouts, [slot.id]: { ...s.layouts[slot.id], [a.device]: box } } };
     }
     case 'plan': {
-      const slot = slotById(s, a.slotId);
+      const slot = slotAt(s, a.slotId, replaySlots);
       if (s.stage !== 3 || !slot || !idOK(a.id) || !text(a.name) || !Array.isArray(a.animationIds)) return s;
+      if (a.componentId !== null) {
+        const indexed = replayAssets?.get(a.componentId);
+        const component = replayAssets
+          ? indexed?.kind === 'component'
+            ? indexed.asset
+            : null
+          : s.componentAssets.find(x => x.assetId === a.componentId);
+        if (!component || !compatible(component, slot.role, 'component')) return s;
+      }
       if (
-        a.componentId !== null &&
-        !s.componentAssets.some(x => x.assetId === a.componentId && compatible(x, slot.role, 'component'))
-      )
-        return s;
-      if (
-        a.animationIds.some(
-          id => !s.animationAssets.some(x => x.assetId === id && compatible(x, slot.role, 'animation'))
-        )
+        a.animationIds.some(id => {
+          const indexed = replayAssets?.get(id);
+          const animation = replayAssets
+            ? indexed?.kind === 'animation'
+              ? indexed.asset
+              : null
+            : s.animationAssets.find(x => x.assetId === id);
+          return !animation || !compatible(animation, slot.role, 'animation');
+        })
       )
         return s;
       const old = s.bindings[slot.id] || { activeBindingPlanId: null, plans: [] };
@@ -397,6 +457,12 @@ export function update(s, a, options = {}) {
         componentAssetId: a.componentId,
         animationAssetIds: [...new Set(a.animationIds)]
       };
+      if (replayIndex) {
+        old.activeBindingPlanId = null;
+        old.plans = [...old.plans.filter(p => p.bindingPlanId !== a.id), plan];
+        s.bindings[slot.id] = old;
+        return { ...s };
+      }
       return {
         ...s,
         bindings: {
@@ -410,11 +476,15 @@ export function update(s, a, options = {}) {
       };
     }
     case 'activate': {
-      const slot = slotById(s, a.slotId);
+      const slot = slotAt(s, a.slotId, replaySlots);
       const layer = slot ? s.bindings[slot.id] : null;
       if (s.stage !== 3 || !slot || !layer || (a.id !== null && !layer.plans.some(p => p.bindingPlanId === a.id)))
         return s;
-      // Legacy journal event: preserve replay compatibility but map it to save-driven preview.
+      // Legacy journal event: preserve replay compatibility but map to save-driven preview.
+      if (replayIndex) {
+        layer.activeBindingPlanId = null;
+        return { ...s };
+      }
       return { ...s, bindings: { ...s.bindings, [slot.id]: { ...layer, activeBindingPlanId: null } } };
     }
     default:
@@ -471,27 +541,25 @@ export function replayJournal(journal, schemaVersion = VERSION, { maxLibraryAsse
     throw new TypeError('项目素材库上限无效。');
   }
   let state = initial(schemaVersion);
-  const pageIds = new Set();
-  const assetIndex = new Map();
+  const replayIndex = { assets: new Map(), pages: new Map(), slots: new Map() };
   for (let index = 0; index < journal.length; index++) {
     const a = journal[index];
     let next;
     let appendedPage = false;
     if (a?.type === 'addPage') {
-      const page = addedPage(state, a, id => pageIds.has(id));
+      const page = addedPage(state, a, id => replayIndex.pages.has(id));
       if (page) {
         state.pages.push(page);
-        pageIds.add(page.id);
+        replayIndex.pages.set(page.id, page);
         appendedPage = true;
       }
       next = state;
     } else {
-      next = update(state, a, { replaying: true, [REPLAY_INDEX]: assetIndex });
+      next = update(state, a, { replaying: true, [REPLAY_INDEX]: replayIndex });
       if (next !== state && next.componentAssets.length + next.animationAssets.length > maxLibraryAssets) {
         throw Error(`素材库超过 ${maxLibraryAssets.toLocaleString('zh-CN')} 项导入上限；原文件未更改`);
       }
-      if (next !== state && a?.type === 'duplicatePage') pageIds.add(a.id);
-      else if (next !== state && a?.type === 'deletePage') pageIds.delete(a.pageId);
+      // Page and slot indexes are maintained by the private replay context in update().
     }
     if (next === state && !appendedPage)
       throw Error(

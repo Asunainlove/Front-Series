@@ -230,7 +230,9 @@ test('保存与收藏不产生绑定；不创建自动页面', () => {
   assert.equal(s.candidateSessions.component.length, 1);
 });
 test('保存的最新可预览方案直接渲染；没有组件或引用失效时不回退', () => {
-  const s = run([...cmds, plan]);
+  const journal = [...cmds, plan];
+  const s = run(journal);
+  assert.deepEqual(replayJournal(journal), s);
   const slot = s.pages[0].slots[0];
   assert.equal(s.bindings[slot.id].activeBindingPlanId, null);
   assert.equal(resolve(s, slot).component.assetId, save.id);
@@ -308,16 +310,35 @@ test('不兼容角色不能绑定，被任意方案引用的资产不能删除',
   const prev = update(s, { type: 'visit', stage: 1 });
   assert.equal(update(prev, { type: 'deleteAsset', id: save.id }), prev);
 });
-test('restore page replay matches reducer semantics after cloning, deletion, and ID reuse', () => {
+test('restore page replay matches reducer semantics across slot, layout, plan and ID lifecycles', () => {
   const journal = [
     start,
     { type: 'continue', skip: true },
     { type: 'continue', skip: true },
     { type: 'addPage', id: 'id-first-page', name: '第一版首页' },
+    { type: 'addSlot', id: 'id-first-slot', pageId: 'id-first-page', role: 'heading' },
+    { type: 'layout', slotId: 'id-first-slot', device: 'phone', box: { x: 15, y: 20, w: 60, h: 25 } },
+    {
+      type: 'plan',
+      slotId: 'id-first-slot',
+      id: 'id-first-plan',
+      name: '空白方案',
+      componentId: null,
+      animationIds: []
+    },
     { type: 'addPage', id: 'id-second-page', name: '第二页' },
-    { type: 'duplicatePage', pageId: 'id-first-page', id: 'id-copy-page', name: '复制页', slotIds: [] },
-    { type: 'deletePage', pageId: 'id-first-page' },
-    { type: 'addPage', id: 'id-first-page', name: '重建首页' }
+    {
+      type: 'duplicatePage',
+      pageId: 'id-first-page',
+      id: 'id-copy-page',
+      name: '复制页',
+      slotIds: ['id-copy-slot']
+    },
+    { type: 'renamePage', pageId: 'id-copy-page', name: '复制页（已改名）' },
+    { type: 'deleteSlot', pageId: 'id-first-page', slotId: 'id-first-slot' },
+    { type: 'addSlot', id: 'id-first-slot', pageId: 'id-second-page', role: 'search' },
+    { type: 'deletePage', pageId: 'id-copy-page' },
+    { type: 'addPage', id: 'id-copy-page', name: '重建复制页' }
   ];
   const restored = restore(JSON.stringify({ schemaVersion: 2, journal }));
 
