@@ -4,7 +4,7 @@ import { getAdapter } from './catalog.js';
 import { LOCAL } from './model.js';
 import { AssetEditor } from './AssetEditor.jsx';
 
-export default function CandidatePair({ ids, send }) {
+export default function CandidatePair({ ids, send, libraryFull = false }) {
   const mods = [useAssetModule(ids[0]), useAssetModule(ids[1])];
   const [skips, setSkips] = useState([]);
   const waiting = ids.some((id, i) => !skips.includes(id) && mods[i].status === 'loading');
@@ -17,7 +17,7 @@ export default function CandidatePair({ ids, send }) {
       {ids.map((id, i) => {
         const mod = mods[i];
         if ((shown || !waiting) && mod.status === 'ready' && !skips.includes(id))
-          return <AssetEditor key={id} id={id} mod={mod} send={send} />;
+          return <AssetEditor key={id} id={id} mod={mod} send={send} libraryFull={libraryFull} />;
         return (
           <article key={id} className="wb-card">
             <small>候选 {i + 1}</small>

@@ -296,7 +296,7 @@ public/r/                 Generated component registry entries
 - Local drafts are stored in the current browser by default.
 - When accounts and sharing are enabled, user data is stored in SQLite on the machine running the service. The default path is `~/.front-series/workspace.sqlite`.
 - LAN sharing is intended for trusted networks; do not share sensitive projects over public or untrusted Wi-Fi.
-- Imports are explicitly bounded: project JSON and ZIP packages are limited to 16 MB; expanded project journals to 50,000 entries; the combined component/animation libraries to 12,000 entries; and migration reports to 2,000 displayed changes.
+- Import and save operations are explicitly bounded: project JSON and ZIP packages are limited to 16 MB; expanded journals to 50,000 entries; and the combined component/animation libraries to 12,000 entries. The workbench enforces the same limit when saving while keeping existing assets editable; saved asset lists render 48 items per page. Migration reports show at most 2,000 changes.
 - Journals use a checksummed compressed envelope when useful; malformed or oversized files are rejected before replay. At 50,000 journal entries, new edits pause until undo frees capacity instead of silently dropping history.
 - For public deployment, use an HTTPS reverse proxy and forward traffic only to the loopback-bound workspace service.
 - Report vulnerabilities privately through the [Security Advisory](https://github.com/Asunainlove/Front-Series/security/advisories/new) flow.

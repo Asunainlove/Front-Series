@@ -17,7 +17,7 @@ function defaultRoles(item) {
   return [{ TextAnimations: 'heading', Backgrounds: 'background', Micro: 'control' }[item.category] || 'card'];
 }
 
-export default function GalleryCard({ item, favorite, savedAssets, send, onCompare }) {
+export default function GalleryCard({ item, favorite, savedAssets, send, onCompare, libraryFull = false }) {
   const adapter = getAdapter(item.sourceId);
   const [variant, setVariant] = useState(item.variants.includes('JS-CSS') ? 'JS-CSS' : item.variants[0]);
   const [roles, setRoles] = useState(() => adapter?.roles ?? defaultRoles(item));
@@ -29,6 +29,10 @@ export default function GalleryCard({ item, favorite, savedAssets, send, onCompa
   const standalone = item.kind === 'animation' && !record?.schema?.wraps && !previewable;
   function save() {
     if (!record?.entry) return;
+    if (libraryFull) {
+      setNotice('素材库已达上限，请移除不再需要的资产后再保存。');
+      return;
+    }
     const accepted = send({
       type: 'saveReferenceAsset',
       sourceId: item.sourceId,
@@ -131,12 +135,12 @@ export default function GalleryCard({ item, favorite, savedAssets, send, onCompa
             官方文档 <ArrowUpRight size={12} />
           </a>
         </details>
-        <button className="wb-save-tile" type="button" disabled={!record?.entry} onClick={save}>
+        <button className="wb-save-tile" type="button" disabled={!record?.entry || libraryFull} onClick={save}>
           {saved ? <Check size={15} /> : <Plus size={15} />}
           {saved ? '另存一份' : '保存资产'}
         </button>
         <small role="status" className="wb-tile-notice">
-          {notice}
+          {notice || (libraryFull ? '素材库已满；移除一项未使用资产后可继续保存。' : '')}
         </small>
       </div>
     </>

@@ -52,7 +52,7 @@ export function reduceSession(session, action) {
       const journal = [...session.journal, next];
       return {
         ...session,
-        state: update(session.state, next),
+        state: update(session.state, next, { replaying: true }),
         journal,
         future,
         historyLimitReached: journal.length >= MAX_REPLAY_ENTRIES

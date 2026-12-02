@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAssets, LOCAL } from './model.js';
+import { getAssets, LOCAL, MAX_LIBRARY_ASSETS } from './model.js';
 import { getAdapters, getReference, warmCandidates } from './catalog.js';
 import { sourceRecord } from './sources.js';
 import ReferenceGallery from './ReferenceGallery.jsx';
 import CandidatePair from './CandidatePair.jsx';
 import { SavedEditor } from './AssetEditor.jsx';
 
+const SAVED_ASSET_PAGE_SIZE = 48;
+
 export default function Candidates({ state, send }) {
   const kind = state.stage === 1 ? 'component' : 'animation';
   const assets = getAssets(state, kind);
+  const libraryCount = state.componentAssets.length + state.animationAssets.length;
+  const libraryFull = libraryCount >= MAX_LIBRARY_ASSETS;
   const legacy = state.schemaVersion === 1;
   const nativeIds = Object.keys(LOCAL).filter(id => LOCAL[id].kind === kind);
   const ids = legacy
@@ -16,10 +20,17 @@ export default function Candidates({ state, send }) {
     : [...getAdapters(kind).map(a => a.sourceId), ...nativeIds];
   const [pair, setPair] = useState(0);
   const [editing, setEditing] = useState(null);
+  const [savedPage, setSavedPage] = useState(0);
   const [focusSourceId, setFocusSourceId] = useState('');
   const [open, setOpen] = useState(legacy);
   const summary = useRef(null);
   const activeEditor = assets.find(asset => asset.assetId === editing);
+  const savedPageCount = Math.ceil(assets.length / SAVED_ASSET_PAGE_SIZE);
+  const currentSavedPage = Math.min(savedPage, Math.max(0, savedPageCount - 1));
+  const visibleAssets = assets.slice(
+    currentSavedPage * SAVED_ASSET_PAGE_SIZE,
+    (currentSavedPage + 1) * SAVED_ASSET_PAGE_SIZE
+  );
   const canCompareCurrent = activeEditor && getReference(activeEditor.sourceId)?.kind === kind &&
     sourceRecord(activeEditor.sourceId, activeEditor.sourceVariant);
   const referenced = new Set(
@@ -47,6 +58,11 @@ export default function Candidates({ state, send }) {
 
   return (
     <>
+      {libraryFull && (
+        <p className="wb-import-notice" role="status">
+          素材库已达到 {MAX_LIBRARY_ASSETS.toLocaleString('zh-CN')} 项上限。现有资产仍可编辑；移除不再需要的资产后即可继续添加。
+        </p>
+      )}
       {!legacy && (
         <ReferenceGallery
           kind={kind}
@@ -55,6 +71,7 @@ export default function Candidates({ state, send }) {
           send={send}
           onCompare={openCompare}
           focusSourceId={focusSourceId}
+          libraryFull={libraryFull}
         />
       )}
       {!legacy && kind === 'component' && (
@@ -81,7 +98,7 @@ export default function Candidates({ state, send }) {
         </summary>
         {open && !activeEditor && (
           <>
-            <CandidatePair key={pair} ids={ids.slice(pair, pair + 2)} send={send} />
+            <CandidatePair key={pair} ids={ids.slice(pair, pair + 2)} send={send} libraryFull={libraryFull} />
             <div className="wb-row wb-pagination">
               <button disabled={!pair} onClick={() => setPair(pair - 2)}>
                 上一组候选
@@ -102,7 +119,7 @@ export default function Candidates({ state, send }) {
           <p>{legacy ? '保存一个候选，或直接跳过此阶段。' : '在画廊中保存资产，或直接跳过此阶段。'}</p>
         )}
         <ul className="wb-asset-list">
-          {assets.map(asset => (
+          {visibleAssets.map(asset => (
             <li key={asset.assetId}>
               <div>
                 <strong>{asset.name}</strong>
@@ -123,11 +140,29 @@ export default function Candidates({ state, send }) {
             </li>
           ))}
         </ul>
+        {savedPageCount > 1 && (
+          <div className="wb-row wb-pagination" aria-label="已保存资产分页">
+            <button type="button" disabled={!currentSavedPage} onClick={() => setSavedPage(currentSavedPage - 1)}>
+              上一页
+            </button>
+            <span>
+              {currentSavedPage + 1} / {savedPageCount} · 共 {assets.length} 项
+            </span>
+            <button
+              type="button"
+              disabled={currentSavedPage + 1 >= savedPageCount}
+              onClick={() => setSavedPage(currentSavedPage + 1)}
+            >
+              下一页
+            </button>
+          </div>
+        )}
         {activeEditor && (
           <SavedEditor
             key={editing}
             asset={activeEditor}
             send={send}
+            libraryFull={libraryFull}
             close={() => setEditing(null)}
             onCompareCurrent={canCompareCurrent ? () => {
               setEditing(null);

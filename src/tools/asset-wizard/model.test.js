@@ -352,6 +352,30 @@ test('direct journal replay enforces the same history boundary as document resto
   );
 });
 
+test('new asset saves respect the combined library limit while edits and journal replay remain compatible', () => {
+  const saved = run([start, save]);
+  const fullLibrary = [
+    saved.componentAssets[0],
+    ...Array.from({ length: MAX_LIBRARY_ASSETS - 1 }, (_, index) => ({ assetId: `id-cap-${index}` }))
+  ];
+  const full = { ...saved, componentAssets: fullLibrary };
+  const duplicateCopy = { ...save, id: 'id-over-limit' };
+
+  assert.equal(update(full, duplicateCopy), full);
+  const fullAnimationStage = { ...full, stage: 2 };
+  assert.equal(
+    update(fullAnimationStage, { type: 'saveAsset', id: 'id-over-limit', sourceId: 'local/fade', name: '淡入', value: 320 }),
+    fullAnimationStage
+  );
+
+  const edited = update(full, { type: 'editAsset', id: save.id, name: '标题 B', props: { text: '继续编辑' } });
+  assert.equal(edited.componentAssets.length, MAX_LIBRARY_ASSETS);
+  assert.equal(edited.componentAssets[0].name, '标题 B');
+
+  const replayed = update(full, duplicateCopy, { replaying: true });
+  assert.equal(replayed.componentAssets.length, MAX_LIBRARY_ASSETS + 1);
+});
+
 test('restore rejects malformed or oversized asset libraries before replay', () => {
   const oversized = Array.from({ length: MAX_LIBRARY_ASSETS + 1 }, (_, index) => ({
     assetId: `id-${index}`,

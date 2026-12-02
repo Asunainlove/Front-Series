@@ -5,7 +5,7 @@ import BitsSearchField from './BitsSearchField.jsx';
 import GalleryCard from './GalleryCard.jsx';
 import './gallery.css';
 
-export default function ReferenceGallery({ kind, assets, favorites, send, onCompare, focusSourceId = '' }) {
+export default function ReferenceGallery({ kind, assets, favorites, send, onCompare, focusSourceId = '', libraryFull = false }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(0);
@@ -118,6 +118,7 @@ export default function ReferenceGallery({ kind, assets, favorites, send, onComp
               favorite={favoriteIds.has(item.sourceId)}
               onCompare={onCompare}
               send={send}
+              libraryFull={libraryFull}
             />
           ))}
         </div>

@@ -92,7 +92,7 @@ function Field({ field: f, value, change }) {
     </label>
   );
 }
-export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent }) {
+export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent, libraryFull = false }) {
   const variant = asset?.sourceVariant || 'JS-CSS';
   const candidateAdapter = getAdapter(id);
   const adapter = variant === 'JS-CSS' && (!asset || asset.previewStatus === 'adapter-ready') ? candidateAdapter : null;
@@ -126,7 +126,11 @@ export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent }) {
         : {})
     });
     if (accepted === false) {
-      setNotice('无法保存：请检查参数、版本或已绑定的角色。');
+      setNotice(
+        libraryFull && !asset
+          ? '素材库已达上限，请移除不再需要的资产后再保存。'
+          : '无法保存：请检查参数、版本或已绑定的角色。'
+      );
       return;
     }
     setNotice(asset ? '已更新，现有绑定使用新参数。' : '已加入资产库，可继续修改或另存一份。');
@@ -220,6 +224,7 @@ export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent }) {
           <button
             className="wb-primary"
             disabled={
+              (libraryFull && !asset) ||
               failed ||
               !name.trim() ||
               def.fields.some(
@@ -242,13 +247,14 @@ export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent }) {
             </a>
           )}
         </div>
+        {!asset && libraryFull && <small>素材库已满；移除一项未使用资产后可继续保存。</small>}
         <small role="status">{notice}</small>
       </form>
       )}
     </article>
   );
 }
-export function SavedEditor({ asset, send, close, onCompareCurrent }) {
+export function SavedEditor({ asset, send, close, onCompareCurrent, libraryFull = false }) {
   const linkOnly = asset.previewStatus === 'installable-link';
   const mod = useAssetModule(linkOnly ? null : asset.sourceId);
   if (!linkOnly && mod.status !== 'ready')
@@ -258,5 +264,15 @@ export function SavedEditor({ asset, send, close, onCompareCurrent }) {
         <button onClick={close}>关闭</button>
       </div>
     );
-  return <AssetEditor id={asset.sourceId} asset={asset} mod={mod} send={send} close={close} onCompareCurrent={onCompareCurrent} />;
+  return (
+    <AssetEditor
+      id={asset.sourceId}
+      asset={asset}
+      mod={mod}
+      send={send}
+      close={close}
+      onCompareCurrent={onCompareCurrent}
+      libraryFull={libraryFull}
+    />
+  );
 }

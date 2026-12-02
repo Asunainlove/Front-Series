@@ -159,7 +159,7 @@ export function rect(input) {
     h = clamp(input.h, 8, 100);
   return { x: clamp(input.x, 0, 100 - w), y: clamp(input.y, 0, 100 - h), w, h };
 }
-export function update(s, a) {
+export function update(s, a, { replaying = false } = {}) {
   if (!a || typeof a !== 'object') return s;
   const kind = s.stage === 1 ? 'component' : s.stage === 2 ? 'animation' : null;
   switch (a.type) {
@@ -202,8 +202,14 @@ export function update(s, a) {
     case 'editAsset': {
       if (!kind || !idOK(a.id) || !text(a.name)) return s;
       const key = kind + 'Assets';
-      const old = s[key].find(x => x.assetId === a.id);
-      if (a.type === 'editAsset' ? !old : [...s.componentAssets, ...s.animationAssets].some(x => x.assetId === a.id))
+      const old = a.type === 'editAsset' ? s[key].find(x => x.assetId === a.id) : null;
+      if (
+        a.type === 'editAsset'
+          ? !old
+          : (!replaying && s.componentAssets.length + s.animationAssets.length >= MAX_LIBRARY_ASSETS) ||
+            s.componentAssets.some(x => x.assetId === a.id) ||
+            s.animationAssets.some(x => x.assetId === a.id)
+      )
         return s;
       const sourceId = old?.sourceId || a.sourceId;
       if (!own(LOCAL, sourceId) && s.schemaVersion === 1) return s;
@@ -448,7 +454,7 @@ export function replayJournal(journal, schemaVersion = VERSION) {
       }
       next = state;
     } else {
-      next = update(state, a);
+      next = update(state, a, { replaying: true });
       if (next !== state && a?.type === 'duplicatePage') pageIds.add(a.id);
       else if (next !== state && a?.type === 'deletePage') pageIds.delete(a.pageId);
     }
