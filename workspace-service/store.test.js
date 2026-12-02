@@ -94,7 +94,9 @@ test('register/login issue independently salted credentials and session tokens w
     assert.notEqual(salts[0].password_salt, salts[1].password_salt);
     const persistedTokens = inspection.prepare('SELECT token_hash FROM sessions ORDER BY expires_at').all();
     assert.equal(persistedTokens.length, 2);
-    assert.ok(persistedTokens.every(row => ![registered.token, loggedIn.token, secondRegistered.token].includes(row.token_hash)));
+    assert.ok(
+      persistedTokens.every(row => ![registered.token, loggedIn.token, secondRegistered.token].includes(row.token_hash))
+    );
     assert.ok(persistedTokens.every(row => /^[a-f0-9]{64}$/.test(row.token_hash)));
     const persistedFile = await readFile(filename, 'utf8');
     assert.equal(persistedFile.includes(PASSWORD), false);
@@ -183,6 +185,43 @@ test('separate connections and reopening preserve accounts, sessions, projects, 
   assert.deepEqual(reopenedStore.readShared(share.token), project);
   const loggedInAgain = await reopenedStore.login({ email: registered.user.email, password: PASSWORD });
   assert.deepEqual(loggedInAgain.user, registered.user);
+});
+
+test('recreates the session expiry index and prunes only expired sessions on issuance', async t => {
+  let currentTime = 1_800_000_000_000;
+  const database = await makeDatabase(t);
+  let store = database.open({ now: () => currentTime });
+  const expired = await makeAccount(store, 'cleanup@example.com');
+
+  currentTime += 1_000;
+  const active = await makeAccount(store, 'active@example.com');
+
+  store.close();
+  const legacyConnection = new DatabaseSync(database.filename);
+  try {
+    legacyConnection.exec('DROP INDEX sessions_expiry_idx');
+  } finally {
+    legacyConnection.close();
+  }
+
+  // Reopening an existing database applies the additive index migration.
+  store = database.open({ now: () => currentTime });
+  currentTime = expired.expiresAt;
+  const renewed = await store.login({ email: expired.user.email, password: PASSWORD });
+
+  assert.equal(store.userForSession(expired.token), null);
+  assert.deepEqual(store.userForSession(renewed.token), expired.user);
+  assert.deepEqual(store.userForSession(active.token), active.user);
+
+  const inspection = new DatabaseSync(database.filename);
+  try {
+    assert.equal(inspection.prepare('SELECT COUNT(*) AS count FROM sessions').get().count, 2);
+    assert.ok(
+      inspection.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'sessions_expiry_idx'").get()
+    );
+  } finally {
+    inspection.close();
+  }
 });
 
 test('sessions and read-only share links expire, rotate, revoke, and remain account-isolated', async t => {

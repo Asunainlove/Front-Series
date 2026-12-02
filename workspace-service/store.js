@@ -108,6 +108,7 @@ export function createWorkspaceStore({ filename, now = Date.now } = {}) {
         expires_at INTEGER NOT NULL
       ) STRICT;
       CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
+      CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
       CREATE TABLE IF NOT EXISTS projects (
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         id TEXT NOT NULL,
@@ -171,6 +172,10 @@ export function createWorkspaceStore({ filename, now = Date.now } = {}) {
 
   function issueSession(user) {
     const issuedAt = timestamp();
+    // Session issuance is already serialized by the surrounding transaction.
+    // Prune stale rows here so long-lived accounts do not grow the table
+    // indefinitely, while keeping read-only session checks free of writes.
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(issuedAt);
     const expiresAt = issuedAt + SESSION_TTL_MS;
     if (!Number.isSafeInteger(expiresAt)) throw fail(500, '登录会话期限无效。');
     const token = randomBytes(32).toString('base64url');
