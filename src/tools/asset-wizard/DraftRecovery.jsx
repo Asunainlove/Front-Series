@@ -8,6 +8,10 @@ import { newWorkspaceId } from './workspaceIdentity.js';
 import { uuid } from './uuid.js';
 import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 
+function restoreImported(document) {
+  return restore(JSON.stringify(document), { enforceLibraryLimit: true });
+}
+
 function validateDocument(document) {
   const expanded = expandJournalDocument(document);
   if (
@@ -131,7 +135,7 @@ export default function DraftRecovery({
       );
       const diff = compareProject(document);
       if (diff.length) return propose(document, diff);
-      openImported(restore(JSON.stringify(document)), '已作为独立草稿导入');
+      openImported(restoreImported(document), '已作为独立草稿导入');
     });
   }
 
@@ -181,7 +185,7 @@ export default function DraftRecovery({
                 type="button"
                 disabled={busy}
                 onClick={() =>
-                  run(() => openImported(restore(JSON.stringify(proposed.document)), '已打开独立的原版 v1 草稿。'))
+                  run(() => openImported(restoreImported(proposed.document), '已打开独立的原版 v1 草稿。'))
                 }
               >
                 打开原版 v1 草稿

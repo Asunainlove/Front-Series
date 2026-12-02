@@ -196,5 +196,5 @@ export async function readPackageDocument(bytes) {
 }
 
 export async function readPackage(bytes) {
-  return restore(JSON.stringify(await readPackageDocument(bytes)));
+  return restore(JSON.stringify(await readPackageDocument(bytes)), { enforceLibraryLimit: true });
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
-import { initial, restore } from './model.js';
+import { initial, MAX_LIBRARY_ASSETS, restore } from './model.js';
 import { exportPackage, PACKAGE_LIMIT, readPackage, readPackageDocument } from './archive.js';
 import { manifest } from './delivery.js';
 
@@ -117,6 +117,22 @@ test('拒绝路径穿越、重复路径和越界文件体积', async () => {
   await assert.rejects(
     readPackageDocument(zipSync({ 'project.json': strToU8(document), 'app/src/main.jsx': huge }, { level: 0 }))
   );
+});
+
+test('ZIP import rejects a journal-only document that exceeds the combined asset limit', async () => {
+  const journal = [
+    { type: 'start', name: '容量边界', projectType: '作品集' },
+    ...Array.from({ length: MAX_LIBRARY_ASSETS + 1 }, (_, index) => ({
+      type: 'saveAsset',
+      id: `id-archive-${index}`,
+      sourceId: 'local/heading',
+      name: `标题 ${index}`,
+      value: '内容'
+    }))
+  ];
+  const bytes = zipSync({ 'project.json': strToU8(JSON.stringify({ schemaVersion: 2, journal })) }, { level: 0 });
+
+  await assert.rejects(readPackage(bytes), /素材库超过 12,000 项导入上限/);
 });
 
 test('损坏 project CRC 被拒绝；允许路径中的导入脚本从不执行', async () => {

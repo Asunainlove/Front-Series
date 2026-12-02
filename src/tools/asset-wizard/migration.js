@@ -199,5 +199,5 @@ export function migrateDocument(doc) {
     if (a.type === 'saveReferenceAsset') a.roles = a.roles || [];
     return a;
   });
-  return restore(JSON.stringify({ schemaVersion: VERSION, journal }));
+  return restore(JSON.stringify({ schemaVersion: VERSION, journal }), { enforceLibraryLimit: true });
 }

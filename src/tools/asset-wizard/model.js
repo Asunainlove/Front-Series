@@ -42,6 +42,7 @@ export const LOCAL = {
   'local/rise': { kind: 'animation', roles: Object.keys(ROLES), label: '上移入场', field: 'durationMs', initial: 300 }
 };
 const own = (o, key) => Object.hasOwn(o, key);
+const REPLAY_INDEX = Symbol('asset replay index');
 const text = value => (typeof value === 'string' ? value.trim().slice(0, 120) : '');
 const idOK = id => typeof id === 'string' && /^id-[\w-]{1,80}$/.test(id);
 const addedPage = (state, action, hasPageId = id => state.pages.some(page => page.id === id)) => {
@@ -159,8 +160,10 @@ export function rect(input) {
     h = clamp(input.h, 8, 100);
   return { x: clamp(input.x, 0, 100 - w), y: clamp(input.y, 0, 100 - h), w, h };
 }
-export function update(s, a, { replaying = false } = {}) {
+export function update(s, a, options = {}) {
   if (!a || typeof a !== 'object') return s;
+  const replaying = options?.replaying === true;
+  const replayIndex = options?.[REPLAY_INDEX];
   const kind = s.stage === 1 ? 'component' : s.stage === 2 ? 'animation' : null;
   switch (a.type) {
     case 'start': {
@@ -202,13 +205,22 @@ export function update(s, a, { replaying = false } = {}) {
     case 'editAsset': {
       if (!kind || !idOK(a.id) || !text(a.name)) return s;
       const key = kind + 'Assets';
-      const old = a.type === 'editAsset' ? s[key].find(x => x.assetId === a.id) : null;
+      const indexed = replayIndex?.get(a.id);
+      const old =
+        a.type === 'editAsset'
+          ? replayIndex
+            ? indexed?.kind === kind
+              ? indexed.asset
+              : null
+            : s[key].find(x => x.assetId === a.id)
+          : null;
       if (
         a.type === 'editAsset'
           ? !old
           : (!replaying && s.componentAssets.length + s.animationAssets.length >= MAX_LIBRARY_ASSETS) ||
-            s.componentAssets.some(x => x.assetId === a.id) ||
-            s.animationAssets.some(x => x.assetId === a.id)
+            (replayIndex
+              ? replayIndex.has(a.id)
+              : s.componentAssets.some(x => x.assetId === a.id) || s.animationAssets.some(x => x.assetId === a.id))
       )
         return s;
       const sourceId = old?.sourceId || a.sourceId;
@@ -238,17 +250,29 @@ export function update(s, a, { replaying = false } = {}) {
       )
         return s;
       const next = { ...asset, assetId: a.id, name: text(a.name) };
+      if (replayIndex) {
+        if (old) {
+          for (const property of Object.keys(old)) if (!own(next, property)) delete old[property];
+          Object.assign(old, next);
+        } else {
+          s[key].push(next);
+          replayIndex.set(a.id, { kind, asset: next });
+        }
+        return { ...s };
+      }
       return { ...s, [key]: old ? s[key].map(x => (x === old ? next : x)) : [...s[key], next] };
     }
     case 'deleteAsset': {
+      const indexed = replayIndex?.get(a.id);
       if (
         !kind ||
+        (replayIndex ? indexed?.kind !== kind : !getAssets(s, kind).some(x => x.assetId === a.id)) ||
         Object.values(s.bindings).some(b =>
           b.plans.some(p => p.componentAssetId === a.id || p.animationAssetIds.includes(a.id))
         )
       )
         return s;
-      if (!getAssets(s, kind).some(x => x.assetId === a.id)) return s;
+      if (replayIndex) replayIndex.delete(a.id);
       return { ...s, [`${kind}Assets`]: getAssets(s, kind).filter(x => x.assetId !== a.id) };
     }
     case 'addPage': {
@@ -398,7 +422,7 @@ export function update(s, a, { replaying = false } = {}) {
   }
 }
 // 从命令重新生成状态，而非信任持久化数据中的许可、props 或可执行实现。
-export function restore(raw) {
+export function restore(raw, { enforceLibraryLimit = false } = {}) {
   if (typeof raw !== 'string' || utf8ByteLength(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('项目文件过大');
   const data = expandJournalDocument(JSON.parse(raw));
   const componentLibrary = data?.componentLibrary ?? [];
@@ -408,10 +432,12 @@ export function restore(raw) {
     !Array.isArray(data.journal) ||
     data.journal.length > MAX_REPLAY_ENTRIES ||
     !Array.isArray(componentLibrary) ||
-    !Array.isArray(animationLibrary) ||
-    componentLibrary.length + animationLibrary.length > MAX_LIBRARY_ASSETS
+    !Array.isArray(animationLibrary)
   )
     throw Error('无法识别项目版本或历史格式；原文件未更改');
+  if (enforceLibraryLimit && componentLibrary.length + animationLibrary.length > MAX_LIBRARY_ASSETS) {
+    throw Error(`素材库超过 ${MAX_LIBRARY_ASSETS.toLocaleString('zh-CN')} 项导入上限；原文件未更改`);
+  }
   const library = new Map(
     [...componentLibrary, ...animationLibrary]
       .filter(asset => idOK(asset?.assetId))
@@ -431,16 +457,22 @@ export function restore(raw) {
     const saved = library.get(command.id);
     return saved?.sourceId === command.sourceId ? { ...command, sourceSnapshot: sourceSnapshotFor(saved) } : command;
   });
-  const state = replayJournal(journal, data.schemaVersion);
+  const state = replayJournal(journal, data.schemaVersion, {
+    maxLibraryAssets: enforceLibraryLimit ? MAX_LIBRARY_ASSETS : Infinity
+  });
   return { state, journal };
 }
 
-// Replay into a private state so long page-creation histories don't copy the page array per command.
-export function replayJournal(journal, schemaVersion = VERSION) {
+// Replay into a private state so growing page and asset collections can use indexes without cloning on every command.
+export function replayJournal(journal, schemaVersion = VERSION, { maxLibraryAssets = Infinity } = {}) {
   if (!Array.isArray(journal) || journal.length > MAX_REPLAY_ENTRIES || ![1, VERSION].includes(schemaVersion))
     throw Error('无法识别项目版本或历史格式；原文件未更改');
+  if (maxLibraryAssets !== Infinity && (!Number.isSafeInteger(maxLibraryAssets) || maxLibraryAssets < 0)) {
+    throw new TypeError('项目素材库上限无效。');
+  }
   let state = initial(schemaVersion);
   const pageIds = new Set();
+  const assetIndex = new Map();
   for (let index = 0; index < journal.length; index++) {
     const a = journal[index];
     let next;
@@ -454,7 +486,10 @@ export function replayJournal(journal, schemaVersion = VERSION) {
       }
       next = state;
     } else {
-      next = update(state, a, { replaying: true });
+      next = update(state, a, { replaying: true, [REPLAY_INDEX]: assetIndex });
+      if (next !== state && next.componentAssets.length + next.animationAssets.length > maxLibraryAssets) {
+        throw Error(`素材库超过 ${maxLibraryAssets.toLocaleString('zh-CN')} 项导入上限；原文件未更改`);
+      }
       if (next !== state && a?.type === 'duplicatePage') pageIds.add(a.id);
       else if (next !== state && a?.type === 'deletePage') pageIds.delete(a.pageId);
     }

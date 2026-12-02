@@ -364,7 +364,13 @@ test('new asset saves respect the combined library limit while edits and journal
   assert.equal(update(full, duplicateCopy), full);
   const fullAnimationStage = { ...full, stage: 2 };
   assert.equal(
-    update(fullAnimationStage, { type: 'saveAsset', id: 'id-over-limit', sourceId: 'local/fade', name: '淡入', value: 320 }),
+    update(fullAnimationStage, {
+      type: 'saveAsset',
+      id: 'id-over-limit',
+      sourceId: 'local/fade',
+      name: '淡入',
+      value: 320
+    }),
     fullAnimationStage
   );
 
@@ -376,15 +382,75 @@ test('new asset saves respect the combined library limit while edits and journal
   assert.equal(replayed.componentAssets.length, MAX_LIBRARY_ASSETS + 1);
 });
 
-test('restore rejects malformed or oversized asset libraries before replay', () => {
+test('historical replay remains compatible while explicit imports enforce the library cap', () => {
+  const journal = [
+    start,
+    ...Array.from({ length: MAX_LIBRARY_ASSETS + 1 }, (_, index) => ({
+      type: 'saveAsset',
+      id: `id-legacy-${index}`,
+      sourceId: 'local/heading',
+      name: `历史标题 ${index}`,
+      value: '历史内容'
+    }))
+  ];
+
+  const replayed = replayJournal(journal);
+  assert.equal(replayed.componentAssets.length, MAX_LIBRARY_ASSETS + 1);
+  assert.equal(
+    restore(JSON.stringify({ schemaVersion: 2, journal })).state.componentAssets.length,
+    MAX_LIBRARY_ASSETS + 1
+  );
+  assert.throws(
+    () => restore(JSON.stringify({ schemaVersion: 2, journal }), { enforceLibraryLimit: true }),
+    /素材库超过 12,000 项导入上限/
+  );
+});
+
+test('indexed asset replay preserves edit, deletion, and ID reuse behavior', () => {
+  const journal = [
+    start,
+    save,
+    { type: 'editAsset', id: save.id, name: '标题 B', props: { text: '更新' } },
+    { type: 'deleteAsset', id: save.id },
+    { ...save, name: '标题 C', value: '重新加入' }
+  ];
+  const expected = journal.reduce((state, action) => update(state, action, { replaying: true }), initial());
+
+  assert.deepEqual(replayJournal(journal), expected);
+  assert.equal(replayJournal(journal).componentAssets[0].name, '标题 C');
+});
+
+test('indexed replay keeps asset IDs globally unique while allowing reuse after deletion', () => {
+  const sharedId = 'id-shared-asset';
+  const journal = [
+    start,
+    { ...save, id: sharedId },
+    { type: 'deleteAsset', id: sharedId },
+    { type: 'continue', skip: true },
+    { type: 'saveAsset', id: sharedId, sourceId: 'local/fade', name: '淡入', value: 320 }
+  ];
+  const expected = journal.reduce((state, action) => update(state, action, { replaying: true }), initial());
+
+  assert.deepEqual(replayJournal(journal), expected);
+  assert.equal(replayJournal(journal).animationAssets[0].assetId, sharedId);
+
+  const duplicateAcrossKinds = [...journal.slice(0, 2), { type: 'continue' }, journal.at(-1)];
+  assert.throws(() => replayJournal(duplicateAcrossKinds), /saveAsset/);
+});
+
+test('restore rejects malformed libraries and only explicit imports reject oversized manifests', () => {
   const oversized = Array.from({ length: MAX_LIBRARY_ASSETS + 1 }, (_, index) => ({
     assetId: `id-${index}`,
     sourceId: 'Removed/OldAsset'
   }));
 
+  assert.doesNotThrow(() => restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: oversized })));
   assert.throws(
-    () => restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: oversized })),
-    /无法识别项目版本或历史格式/
+    () =>
+      restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: oversized }), {
+        enforceLibraryLimit: true
+      }),
+    /素材库超过 12,000 项导入上限/
   );
   assert.throws(
     () => restore(JSON.stringify({ schemaVersion: 2, journal: [], componentLibrary: {} })),
