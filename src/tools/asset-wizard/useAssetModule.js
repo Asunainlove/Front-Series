@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadAdapter } from './adapterRegistry.js';
-import { LOCAL } from './model.js';
+import { LOCAL } from './assetDomain.js';
 export default function useAssetModule(sourceId){
   const [attempt,setAttempt]=useState(0),[result,setResult]=useState(null);
   useEffect(()=>{

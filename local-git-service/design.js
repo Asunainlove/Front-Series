@@ -99,7 +99,10 @@ export async function readDesign(cwd,guard){
       if(raw===null)continue;
       hash.update(rel+'\0'+revision(raw)+'\n');
       if(rel==='project.json'){
-        const {schemaVersion,journal}=JSON.parse(raw.toString('utf8'));
+        let text;
+        try{text=new TextDecoder('utf-8',{fatal:true}).decode(raw)}
+        catch{throw Error('项目文件包含无效 UTF-8')}
+        const {schemaVersion,journal}=JSON.parse(text);
         document=Array.isArray(journal)?{schemaVersion,journal}:null;
       }
     }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAssets, LOCAL, MAX_LIBRARY_ASSETS } from './model.js';
+import { getAssets, MAX_LIBRARY_ASSETS } from './model.js';
+import { LOCAL } from './assetDomain.js';
 import { getAdapters, getReference, warmCandidates } from './catalog.js';
 import { sourceRecord } from './sources.js';
 import ReferenceGallery from './ReferenceGallery.jsx';

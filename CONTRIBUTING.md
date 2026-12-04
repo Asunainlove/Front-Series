@@ -22,7 +22,7 @@ npm run build:workspace
 npm start
 ```
 
-For active development, run <code>npm run dev</code>. Open <code>/asset-wizard</code> at the Vite address printed in the terminal.
+For workbench development, run `npm run dev` and open the local URL printed by Vite. Use `npm run dev:catalog` only when working on the companion catalogue or its registry watcher.
 
 ## Keep product boundaries intact
 

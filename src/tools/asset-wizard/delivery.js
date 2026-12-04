@@ -1,47 +1,8 @@
 import { responsiveBoardCss } from './deviceFrames.js';
-import { resolvePreview } from './assemblyRuntime.js';
+import { previewForSlot } from './assemblyRuntime.js';
 import { getAdapter } from './adapterRegistry.js';
-import { references } from './catalog.js';
-import { sourceRecord, licenseUrl } from './sources.js';
-import { packJournalDocument } from './documentCodec.js';
-
-export function download(name, type, body) {
-  const url = URL.createObjectURL(new Blob([body], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function listReferences(s) {
-  return references
-    .filter(reference => s.candidateSessions[reference.kind].includes(reference.sourceId))
-    .map(r => ({ name: r.name, ...sourceRecord(r.sourceId), previewStatus: r.previewStatus, use: 'reference-only' }));
-}
-
-export function manifest(s, journal) {
-  return JSON.stringify(
-    packJournalDocument({
-      schemaVersion: s.schemaVersion,
-      distributionPolicy: 'public-registry-links',
-      journal,
-      project: s.project,
-      componentLibrary: s.componentAssets,
-      animationLibrary: s.animationAssets,
-      referenceOnly: listReferences(s),
-      layoutLibrary: { pages: s.pages, layouts: s.layouts },
-      assembly: { bindings: s.bindings },
-      breakpoints: { phone: '<=600px', tablet: '601–900px', desktop: '>900px' },
-      runtime: {
-        note: 'React Bits assets are distributed as official registry links; the target project installs them at assembly time.',
-        noRemoteExecution: true
-      }
-    }),
-    null,
-    2
-  );
-}
+import { licenseUrl } from './sources.js';
+import { listReferences } from './projectManifest.js';
 
 export function brief(s) {
   return [
@@ -53,8 +14,8 @@ export function brief(s) {
     ...s.pages.flatMap(page => [
       `### ${page.name}`,
       ...page.slots.map(slot => {
-        const match = resolvePreview(s, slot);
-        return `- ${slot.name}：${match?.component.name || '占位'}（${slot.role}）`;
+        const { preview, issue } = previewForSlot(s, slot);
+        return `- ${slot.name}：${preview ? preview.component.name : `占位：${issue}`}（${slot.role}）`;
       })
     ]),
     '## 独立资产与安装来源',
@@ -97,8 +58,8 @@ export function staticPreview(s) {
               const box = s.layouts[slot.id]?.[device];
               if (box) css[device] += `#${id}{left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%}`;
             }
-            const match = resolvePreview(s, slot);
-            let html = `<span>${esc(slot.name)} · 暂无可预览的组件</span>`;
+            const { preview: match, issue } = previewForSlot(s, slot);
+            let html = `<span>${esc(slot.name)} · 暂不可预览：${esc(issue)}</span>`;
             if (match) {
               html = staticAssetMarkup(match.component);
               html = match.animations.reduceRight(

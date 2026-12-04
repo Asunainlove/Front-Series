@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assemblyRecipe, bindingChoice, resolvePreview, selectionIssue } from './assemblyRuntime.js';
+import { assemblyRecipe, bindingChoice, previewForSlot, selectionIssue } from './assemblyRuntime.js';
 import { getAdapter, makeRegistryAsset, references } from './catalog.js';
 import { initial, resolve, restore, update } from './model.js';
 import { sourceRecord } from './sources.js';
@@ -117,12 +117,16 @@ test('final preview renders local assets and returns reasons for registry-only a
   ])
     state = update(state, action);
   assert.ok(resolve(state, state.pages[0].slots[0]));
-  assert.match(resolvePreview(state, state.pages[0].slots[0]).previewIssue, /缺少完整的安全参数配方/);
+  const incomplete = previewForSlot(state, state.pages[0].slots[0]);
+  assert.equal(incomplete.preview, null);
+  assert.match(incomplete.issue, /缺少完整的安全参数配方/);
   const noLocalSupport = {
     ...state,
     componentAssets: [{ ...state.componentAssets[0], previewStatus: 'not-supported' }]
   };
-  assert.equal(resolvePreview(noLocalSupport, state.pages[0].slots[0]), null);
+  const unsupported = previewForSlot(noLocalSupport, state.pages[0].slots[0]);
+  assert.equal(unsupported.preview, null);
+  assert.match(unsupported.issue, /预览记录与版本不匹配/);
   const unsupportedChoice = bindingChoice(noLocalSupport.componentAssets[0], 'component', 'heading');
   assert.match(
     selectionIssue(new Map([[unsupportedChoice.asset.assetId, unsupportedChoice]]), 'id-preview', []),

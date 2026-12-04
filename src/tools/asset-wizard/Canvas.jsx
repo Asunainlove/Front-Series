@@ -12,9 +12,10 @@ import {
   Trash2
 } from 'lucide-react';
 import { DEVICES, DEVICE_QUERIES, DEVICE_RATIOS } from './deviceFrames.js';
-import { rect, ROLES, uid } from './model.js';
-import { bindingChoice, resolvePreview, selectionIssue } from './assemblyRuntime.js';
-import { assetById, latestPlanFor, layoutFor, pageById, slotInPage } from './selectors.js';
+import { rect, uid } from './model.js';
+import { ROLES } from './assetDomain.js';
+import { bindingChoice, previewForSlot, selectionIssue } from './assemblyRuntime.js';
+import { latestPlanFor, layoutFor, pageById, slotInPage } from './selectors.js';
 import { PageSearchContext } from './PageSearchContext.js';
 const AssemblyNode = lazy(async () => {
   const { AssetComponent, AssetMotion } = await import('./renderers.jsx');
@@ -48,27 +49,6 @@ function watchDeviceWidth(onChange) {
 function deviceAtViewport() {
   if (window.matchMedia(DEVICE_QUERIES.phone).matches) return 'phone';
   return window.matchMedia(DEVICE_QUERIES.tablet).matches ? 'tablet' : 'desktop';
-}
-
-function previewForSlot(state, slot) {
-  const preview = resolvePreview(state, slot);
-  if (preview) return { slot, preview, issue: preview.previewIssue || '' };
-
-  const plan = latestPlanFor(state, slot.id);
-  if (!plan) return { slot, issue: '尚未保存组件方案' };
-  if (!plan.componentAssetId) return { slot, issue: '最新方案没有选择组件' };
-
-  const choices = new Map();
-  const component = assetById(state.componentAssets, plan.componentAssetId);
-  if (component) choices.set(component.assetId, bindingChoice(component, 'component', slot.role));
-  for (const id of plan.animationAssetIds) {
-    const asset = assetById(state.animationAssets, id);
-    if (asset) choices.set(id, bindingChoice(asset, 'animation', slot.role));
-  }
-  return {
-    slot,
-    issue: selectionIssue(choices, plan.componentAssetId, plan.animationAssetIds) || '原绑定无法用于当前槽位'
-  };
 }
 
 function PreviewCheck({ previews, onRepair }) {

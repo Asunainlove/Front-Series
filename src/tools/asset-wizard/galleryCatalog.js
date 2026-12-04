@@ -1,5 +1,6 @@
 import { references } from './catalog.js';
 import { componentMetadata } from '../../constants/Information.js';
+import { galleryPoster } from './workbenchMedia.js';
 
 export const PAGE_SIZE = 6;
 export const categoryNames = {
@@ -34,7 +35,7 @@ function buildCollection(kind) {
     .filter(item => item.kind === kind)
     .map(item => ({
       ...item,
-      poster: componentMetadata[item.sourceId]?.videoUrl?.replace(/\.(webm|mp4)$/, '.webp'),
+      poster: galleryPoster(componentMetadata[item.sourceId]?.videoUrl),
       searchText: [item.name, item.sourceId, item.description, categoryNames[item.category]].join(' ').toLowerCase()
     }));
   const order = new Map(highlights[kind].map((id, i) => [id, i]));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { LOCAL, ROLES, uid } from './model.js';
+import { uid } from './model.js';
+import { LOCAL, ROLES } from './assetDomain.js';
 import { getAdapter, getReference } from './catalog.js';
 import { sourceRecord } from './sources.js';
 import { LoadedAsset, PreviewBoundary } from './previewRenderers.jsx';

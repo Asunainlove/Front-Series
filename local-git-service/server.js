@@ -274,8 +274,12 @@ async function readBody(req, limit=MAX_BODY) {
     chunks.push(chunk);
   }
   if (tooLarge) throw Object.assign(new Error('Request too large'), { status: 413 });
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); }
-  catch { throw Object.assign(new Error('Invalid JSON'), { status: 400 }); }
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    return JSON.parse(text || '{}');
+  } catch {
+    throw Object.assign(new Error('Invalid JSON or UTF-8'), { status: 400 });
+  }
 }
 
 function runIcacls(target, args, timeout = 8000) {

@@ -9,12 +9,32 @@ import { preview } from 'vite';
 import { verifyProjectShelf } from './workbench-shelf-layout.mjs';
 import { previewEntries } from '../src/tools/asset-wizard/previewEntries.generated.js';
 import { exportPackage } from '../src/tools/asset-wizard/archive.js';
+import { restore } from '../src/tools/asset-wizard/model.js';
+import { galleries } from '../src/tools/asset-wizard/galleryCatalog.js';
+import { demoPhotos } from '../src/tools/asset-wizard/workbenchMedia.js';
 import { assemblyExamples, createStudioExample } from '../src/tools/asset-wizard/studioExample.js';
 
 const outDir = path.resolve(process.argv[2] || 'dist');
 const shots = process.argv[3] && path.resolve(process.argv[3]);
 const htmlEntries = (await fs.readdir(outDir)).filter(name => name.endsWith('.html')).sort();
 assert.deepEqual(htmlEntries, ['index.html'], 'the standalone workbench build must expose one canonical index.html');
+const rootFiles = await fs.readdir(outDir);
+for (const name of ['r', 'rbp', 'og', 'center-stage.js', 'pro-manifest.json']) {
+  assert.ok(!rootFiles.includes(name), `standalone build must not publish the catalogue's ${name}`);
+}
+const posters = new Set(
+  Object.values(galleries).flatMap(gallery => gallery.entries.map(entry => path.basename(entry.poster)))
+);
+assert.deepEqual((await fs.readdir(path.join(outDir, 'assets/video'))).sort(), [...posters].sort());
+assert.deepEqual(
+  (await fs.readdir(path.join(outDir, 'assets/workbench'))).sort(),
+  assemblyExamples.map(item => item.cover).sort()
+);
+assert.deepEqual((await fs.readdir(path.join(outDir, 'assets/demo'))).sort(), demoPhotos.map(([file]) => file).sort());
+assert.deepEqual(
+  await fs.readFile(path.join(outDir, 'licenses/react-bits.txt')),
+  await fs.readFile(new URL('../LICENSE.md', import.meta.url))
+);
 const manifest = JSON.parse(await fs.readFile(path.join(outDir, 'workbench-previews.json'), 'utf8'));
 assert.deepEqual(Object.keys(manifest).sort(), Object.keys(previewEntries).sort());
 const files = new Set(Object.values(manifest).flatMap(entry => [entry.file, ...entry.css]));
@@ -23,11 +43,17 @@ if (shots) await fs.mkdir(shots, { recursive: true });
 const server = await preview({ configFile: false, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
 const url = `http://127.0.0.1:${server.httpServer.address().port}/asset-wizard`;
 const errors = [];
+const scriptRequests = new WeakMap();
 let browser;
 
 async function freshPage({ openSetup = true } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
+  const scripts = new Set();
+  scriptRequests.set(page, scripts);
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.add(new URL(request.url()).pathname);
+  });
   page.setDefaultTimeout(25000);
   page.on('pageerror', error => errors.push(error.message));
   await page.route(
@@ -60,6 +86,45 @@ async function enterGallery(page) {
   await page.getByRole('radio', { name: '选择项目类型：创意工作室', exact: true }).check();
   await page.getByRole('button', { name: '进入组件选择 →', exact: true }).click();
   await page.getByRole('region', { name: '组件画廊', exact: true }).waitFor();
+}
+
+async function downloadAndRestore(page, button, filename) {
+  const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  assert.equal(file.suggestedFilename(), filename);
+  return restore(await fs.readFile(await file.path(), 'utf8'), { enforceLibraryLimit: true });
+}
+
+async function verifyOfflineBackup(page) {
+  // Fail writes in this disposable context only. Read-only storage stays available.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    };
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[1] === 'readwrite') throw new DOMException('Storage full', 'QuotaExceededError');
+      return transaction.apply(this, args);
+    };
+  });
+  await enterGallery(page);
+  const backup = page.getByRole('alert').filter({ hasText: '当前更改尚未保存' });
+  await backup.waitFor();
+  await page.context().setOffline(true);
+  const saved = await downloadAndRestore(
+    page,
+    backup.getByRole('button', { name: '下载完整 JSON（含历史）' }),
+    'project-backup.json'
+  );
+  assert.equal(saved.state.project.name, '星野设计');
+  assert.equal(saved.state.stage, 1);
+  assert.ok(saved.journal.some(action => action.type === 'start'));
+  await page.locator('.wb-recovery > summary').click();
+  const regular = await downloadAndRestore(
+    page,
+    page.getByRole('button', { name: '备份当前项目 JSON' }),
+    'project.json'
+  );
+  assert.deepEqual(regular, saved);
 }
 
 async function checkCovers(page, width, height, columns, name) {
@@ -497,6 +562,9 @@ try {
     headless: true,
     ...(process.env.WORKBENCH_CHROME ? { executablePath: process.env.WORKBENCH_CHROME } : {})
   });
+  const backupPage = await freshPage();
+  await verifyOfflineBackup(backupPage);
+  await backupPage.context().close();
   const boardPage = await freshPage({ openSetup: false });
   await verifyProjectShelf(boardPage, screenshot);
   await boardPage.context().close();
@@ -507,6 +575,13 @@ try {
   await verifyShelfImport(importPage);
   await importPage.context().close();
   const page = await freshPage();
+  const editorScripts = scriptRequests.get(page);
+  assert.ok([...editorScripts].some(file => /\/WorkbenchEditor-[^/]+\.js$/.test(file)));
+  assert.equal(
+    [...editorScripts].some(file => /\/(?:assemblyRuntime|previewRenderers)-[^/]+\.js$/.test(file)),
+    false,
+    'candidate and assembly renderers should stay unloaded during project setup'
+  );
   await enterGallery(page);
   await checkCovers(page, 1440, 1000, 3, 'components-desktop');
   await checkCovers(page, 768, 900, 2, 'components-tablet');
@@ -580,6 +655,18 @@ try {
   assert.ok(await bind.isDisabled());
   await slots.selectOption({ label: '1. 标题' });
   await screenshot(page, 'project-canvas-phone', true);
+  await page.getByRole('button', { name: '进入最终装配 →', exact: true }).click();
+  await page.getByRole('heading', { name: '装配与交付', exact: true }).waitFor();
+  const { state: restored } = await downloadAndRestore(
+    page,
+    page.getByRole('button', { name: '导出项目 JSON', exact: true }),
+    'project.json'
+  );
+  assert.equal(restored.stage, 4);
+  assert.equal(restored.pages[0].slots.length, 2);
+  const layout = restored.layouts[restored.pages[0].slots[0].id];
+  assert.deepEqual([layout.phone.x, layout.phone.y, layout.desktop.x], [7, 42, 5]);
+  assert.ok([...scriptRequests.get(page)].some(file => /\/assemblyRuntime-[^/]+\.js$/.test(file)));
   await page.context().close();
   const stylePage = await freshPage();
   await enterGallery(stylePage);
@@ -588,7 +675,7 @@ try {
   await stylePage.context().close();
   assert.deepEqual(errors, []);
   console.log(
-    `PASS production gallery: ${Object.keys(manifest).length} entries, JS/CSS retries, responsive examples and project import`
+    `PASS standalone workbench: ${Object.keys(manifest).length} preview entries, ${posters.size} gallery covers, JS/CSS retries, responsive examples, offline backup and export replay`
   );
   if (shots) console.log('Screenshots:', shots);
 } finally {

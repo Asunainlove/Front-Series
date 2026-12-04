@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { initial, MAX_LIBRARY_ASSETS, restore } from './model.js';
 import { exportPackage, PACKAGE_LIMIT, readPackage, readPackageDocument } from './archive.js';
-import { manifest } from './delivery.js';
+import { manifest } from './projectManifest.js';
 
 function crc32(bytes) {
   let crc = 0xffffffff;

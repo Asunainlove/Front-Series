@@ -1,4 +1,4 @@
-import { Gunzip, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { Gunzip, gzipSync, strToU8 } from 'fflate';
 
 export const JOURNAL_ARCHIVE_ENCODING = 'gzip-base64';
 export const MAX_DOCUMENT_JSON_BYTES = 16_000_000;
@@ -6,6 +6,7 @@ export const MAX_EXPANDED_DOCUMENT_BYTES = 64_000_000;
 export const MAX_REPLAY_ENTRIES = 50_000;
 export const MAX_PLAIN_JOURNAL_ENTRIES = 12_000;
 export const PACK_DOCUMENT_AT_BYTES = 3_500_000;
+const GZIP_INPUT_CHUNK_BYTES = 1024;
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const lookup = new Int16Array(128).fill(-1);
@@ -59,11 +60,15 @@ function gunzipBounded(compressed, maxBytes) {
   const stream = new Gunzip(chunk => {
     total += chunk.length;
     if (total > maxBytes) throw invalidArchive();
-    chunks.push(chunk);
+    if (chunk.length) chunks.push(chunk);
   });
-  const inputChunkSize = 64 * 1024;
-  for (let offset = 0; offset < compressed.length; offset += inputChunkSize) {
-    const end = Math.min(offset + inputChunkSize, compressed.length);
+  // The final gzip trailer describes the whole archive only for a single-member stream.
+  stream.onmember = () => {
+    throw invalidArchive();
+  };
+  // Small input slices limit transient output bursts before the expanded-size check runs.
+  for (let offset = 0; offset < compressed.length; offset += GZIP_INPUT_CHUNK_BYTES) {
+    const end = Math.min(offset + GZIP_INPUT_CHUNK_BYTES, compressed.length);
     stream.push(compressed.subarray(offset, end), end === compressed.length);
   }
   const result = new Uint8Array(total);
@@ -129,7 +134,7 @@ export function expandJournalDocument(document) {
     if (expectedBytes > MAX_EXPANDED_DOCUMENT_BYTES) throw invalidArchive();
     const expanded = gunzipBounded(compressed, MAX_EXPANDED_DOCUMENT_BYTES);
     if (expanded.length !== expectedBytes || crc32(expanded) !== expectedCrc) throw invalidArchive();
-    const journal = JSON.parse(strFromU8(expanded));
+    const journal = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(expanded));
     if (!Array.isArray(journal) || journal.length !== archive.entryCount || journal.length > MAX_REPLAY_ENTRIES) {
       throw invalidArchive();
     }

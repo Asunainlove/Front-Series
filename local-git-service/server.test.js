@@ -1,6 +1,7 @@
 import test from 'node:test';
 import process from 'node:process';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -579,4 +580,35 @@ test('invalid ids, oversized bodies, and unknown routes are rejected', async (t)
   const oversized = await f.request('/projects', { method: 'POST', rawBody: `{"id":"x","name":"${'a'.repeat(17000)}"}` });
   assert.equal(oversized.status, 413);
   assert.equal((await f.request('/not-a-route')).status, 404);
+});
+
+test('request JSON rejects invalid UTF-8 instead of replacing project names', async (t) => {
+  const f = await fixture(t);
+  await f.pair();
+  const body = Buffer.concat([
+    Buffer.from('{"id":"invalid-utf8","name":"'),
+    Buffer.from([0xff]),
+    Buffer.from('"}')
+  ]);
+
+  const response = await f.request('/projects', { method: 'POST', rawBody: body });
+
+  assert.equal(response.status, 400);
+  await assert.rejects(fs.stat(path.join(f.temp, 'projects', 'invalid-utf8')), { code: 'ENOENT' });
+});
+
+test('project document reads reject invalid UTF-8 instead of returning replacement characters', async (t) => {
+  const f = await fixture(t);
+  const project = await makePairedProject(f);
+  const content = Buffer.concat([
+    Buffer.from('{"schemaVersion":2,"journal":[{"type":"start","name":"'),
+    Buffer.from([0xff]),
+    Buffer.from('","projectType":"作品集"}]}')
+  ]);
+  await fs.writeFile(path.join(project, 'project.json'), content);
+
+  const response = await f.request('/projects/demo-project/document');
+
+  assert.equal(response.status, 400);
+  assert.match(response.body.error, /UTF-8/);
 });

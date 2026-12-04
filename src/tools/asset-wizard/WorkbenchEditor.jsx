@@ -1,17 +1,18 @@
 import './workbench.css';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { download, manifest, brief, staticPreview } from './delivery.js';
 import { update } from './model.js';
 import useWorkbenchSession from './useWorkbenchSession.js';
 import { WorkspaceHeader, StageHeading } from './WorkspaceHeader.jsx';
 import ProjectSetup from './ProjectSetup.jsx';
-import Candidates from './Candidates.jsx';
 import DraftRecovery from './DraftRecovery.jsx';
 import AccountTrigger from './account/AccountTrigger.jsx';
 import { newWorkspaceId } from './workbenchSession.js';
+import { manifest } from './projectManifest.js';
+import { download } from './download.js';
 
 const HistoryPanel = import.meta.env.DEV ? lazy(() => import('./HistoryPanel.jsx')) : null;
 const Canvas = lazy(() => import('./Canvas.jsx'));
+const Candidates = lazy(() => import('./Candidates.jsx'));
 
 function UnsavedBackup({ state, journal }) {
   const [message, setMessage] = useState('');
@@ -31,7 +32,7 @@ function UnsavedBackup({ state, journal }) {
       download('project-backup.zip', 'application/zip', exportPackage(state, journal));
       setMessage('完整 ZIP 备份（含编辑历史）已导出。');
     } catch (error) {
-      setMessage(error.message || 'ZIP 备份导出失败。');
+      setMessage(`${error.message || 'ZIP 备份导出失败。'} 请改用完整 JSON 备份。`);
     }
   }
 
@@ -60,6 +61,16 @@ function UnsavedBackup({ state, journal }) {
 
 function DeliveryActions({ state, journal }) {
   const [message, setMessage] = useState('');
+
+  async function exportArtifact(name, type, createBody) {
+    try {
+      download(name, type, await createBody());
+      setMessage(`${name} 已导出`);
+    } catch (error) {
+      setMessage(error.message || `${name} 导出失败`);
+    }
+  }
+
   async function exportZip() {
     try {
       const { exportPackage } = await import('./archive.js');
@@ -75,13 +86,30 @@ function DeliveryActions({ state, journal }) {
         <button type="button" className="wb-primary" onClick={exportZip}>
           导出完整 ZIP 素材包
         </button>
-        <button type="button" onClick={() => download('project.json', 'application/json', manifest(state, journal))}>
+        <button
+          type="button"
+          onClick={() => void exportArtifact('project.json', 'application/json', () => manifest(state, journal))}
+        >
           导出项目 JSON
         </button>
-        <button type="button" onClick={() => download('AI-BRIEF.md', 'text/markdown', brief(state))}>
+        <button
+          type="button"
+          onClick={() =>
+            void exportArtifact('AI-BRIEF.md', 'text/markdown', async () =>
+              (await import('./delivery.js')).brief(state)
+            )
+          }
+        >
           导出实施说明
         </button>
-        <button type="button" onClick={() => download('assembly.html', 'text/html', staticPreview(state))}>
+        <button
+          type="button"
+          onClick={() =>
+            void exportArtifact('assembly.html', 'text/html', async () =>
+              (await import('./delivery.js')).staticPreview(state)
+            )
+          }
+        >
           导出静态 HTML
         </button>
       </div>
@@ -210,7 +238,9 @@ export default function WorkbenchEditor({ request, onFailure }) {
             />
           )}
           {isAssetStage && (
-            <Candidates key={`${workspaceId}/${state.stage}/${state.schemaVersion}`} state={state} send={sendAsset} />
+            <Suspense fallback={<p role="status">正在打开素材画廊…</p>}>
+              <Candidates key={`${workspaceId}/${state.stage}/${state.schemaVersion}`} state={state} send={sendAsset} />
+            </Suspense>
           )}
           {state.stage >= 3 && (
             <Suspense fallback={<p role="status">正在打开响应式画布…</p>}>

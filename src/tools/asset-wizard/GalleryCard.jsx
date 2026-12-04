@@ -2,7 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { ArrowUpRight, Bookmark, Check, Eye, Plus } from 'lucide-react';
 import { getAdapter } from './catalog.js';
 import { categoryNames } from './galleryCatalog.js';
-import { ROLES, uid } from './model.js';
+import { uid } from './model.js';
+import { ROLES } from './assetDomain.js';
 import { sourceRecord } from './sources.js';
 
 function PlainSurface({ children }) {

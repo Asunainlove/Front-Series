@@ -1,6 +1,6 @@
 import { Component, createElement } from 'react';
 import { getAdapter } from './adapterRegistry.js';
-import { LOCAL } from './model.js';
+import { LOCAL } from './assetDomain.js';
 
 export class PreviewBoundary extends Component {
   state = { failed: false };

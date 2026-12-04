@@ -21,6 +21,9 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- `npm run dev` now opens the standalone Front-Series dashboard. The dedicated production build ships only workbench media, not the full catalogue, tools, or public registry.
+- Static HTML and the implementation brief now agree with the canvas when a component or motion layer cannot preview. Both manual and emergency JSON backups work offline once the editor is loaded.
+
 - The full repository now passes the configured ESLint rules; component hook dependencies and previously stale lint suppressions were corrected. Local documentation links and embedded image assets are checked automatically.
 - Code-example prop injection is isolated and covered by focused tests.
 - Exported React apps use the project name in the browser tab title with HTML escaping.
@@ -65,6 +68,9 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 - 工作台和示例画廊生产截图，以及 Front-Series 自有 SVG 标识的文档展示。
 
 ### 改进
+
+- `npm run dev` 默认打开 Front-Series 工作台；独立生产构建只包含工作台素材，不再捎带完整目录、工具和公共 registry。
+- 组件或动效受阻时，静态 HTML 和实施说明与画布一致。编辑器加载后，即使断网或浏览器存储写入失败，仍可下载项目 JSON。
 
 - 全仓 ESLint 检查已通过；修正组件 Hook 依赖并清理失效的 lint 抑制注释。增加本地文档链接与嵌入图片路径检查。
 - 将代码示例 props 注入逻辑独立成模块，并添加针对性回归测试。

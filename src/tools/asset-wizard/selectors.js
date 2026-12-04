@@ -18,6 +18,18 @@ export const latestPlanFor = (state, slotId) => {
   const binding = bindingFor(state, slotId);
   return binding?.plans?.at(-1) || null;
 };
-export const assetById = (assets, assetId) =>
-  (Array.isArray(assets) ? assets : []).find(asset => asset.assetId === assetId) || null;
+// Reducer-owned arrays are immutable; repeated slot lookups share their first-match index.
+const assetIndexes = new WeakMap();
+export function assetById(assets, assetId) {
+  if (!Array.isArray(assets) || !assetId) return null;
+  let index = assetIndexes.get(assets);
+  if (!index) {
+    index = new Map();
+    for (const asset of assets) {
+      if (asset != null && !index.has(asset.assetId)) index.set(asset.assetId, asset);
+    }
+    assetIndexes.set(assets, index);
+  }
+  return index.get(assetId) || null;
+}
 export const assetsForRole = (assets, predicate) => (Array.isArray(assets) ? assets : []).filter(predicate);

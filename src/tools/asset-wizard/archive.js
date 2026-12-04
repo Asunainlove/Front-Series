@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
-import { brief, manifest } from './delivery.js';
+import { brief } from './delivery.js';
+import { manifest } from './projectManifest.js';
 import { appFiles } from './exportApp.js';
 import { restore } from './model.js';
 import { license, licenseUrl } from './sources.js';

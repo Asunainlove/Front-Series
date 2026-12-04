@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSession, reduceSession } from './workbenchSession.js';
 import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, restore } from './model.js';
-import { manifest } from './delivery.js';
+import { manifest } from './projectManifest.js';
 
 const id = 'wb-01234567-89ab-cdef-0123-456789abcdef';
 const start = { type: 'start', name: 'Gallery', projectType: '作品集' };

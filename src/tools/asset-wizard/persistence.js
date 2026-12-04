@@ -63,7 +63,10 @@ export function createDraftWriter(writeCurrent, writeDraft) {
       );
     },
     async afterWrites(task) {
-      while (preparations.size) await Promise.all([...preparations]);
+      // saveAsync reports preparation failures; they must not block unrelated operations.
+      while (preparations.size) {
+        await Promise.all([...preparations].map(preparation => preparation.catch(() => {})));
+      }
       return queue.enqueue(task);
     }
   };

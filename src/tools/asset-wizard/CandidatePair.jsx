@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import useAssetModule from './useAssetModule.js';
 import { getAdapter } from './catalog.js';
-import { LOCAL } from './model.js';
+import { LOCAL } from './assetDomain.js';
 import { AssetEditor } from './AssetEditor.jsx';
 
 export default function CandidatePair({ ids, send, libraryFull = false }) {

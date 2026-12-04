@@ -3,10 +3,11 @@ import { Download, FileUp, FolderPlus, X } from 'lucide-react';
 import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, restore, VERSION } from './model.js';
 import { compareProject, migrateDocument } from './migration.js';
 import { listArchives, putArchive, readArchive } from './storage.js';
-import { download, manifest } from './delivery.js';
 import { newWorkspaceId } from './workspaceIdentity.js';
 import { uuid } from './uuid.js';
 import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
+import { download } from './download.js';
+import { manifest } from './projectManifest.js';
 
 function restoreImported(document) {
   return restore(JSON.stringify(document), { enforceLibraryLimit: true });
@@ -249,7 +250,10 @@ export default function DraftRecovery({
           >
             检查原草稿与迁移选项
           </button>
-          <button type="button" onClick={() => download('recovery.json', 'application/json', recovery)}>
+          <button
+            type="button"
+            onClick={() => void run(() => download('recovery.json', 'application/json', recovery))}
+          >
             下载未覆盖的原始草稿
           </button>
           <button
@@ -333,7 +337,11 @@ export default function DraftRecovery({
       {state.schemaVersion === 1 && (
         <aside className="wb-row wb-legacy">
           <span>项目格式 v1</span>
-          <button type="button" disabled={busy} onClick={() => propose(JSON.parse(manifest(state, journal)))}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => propose(JSON.parse(manifest(state, journal))))}
+          >
             查看升级
           </button>
         </aside>
@@ -381,7 +389,7 @@ export default function DraftRecovery({
           <button
             type="button"
             className="wb-with-icon"
-            onClick={() => download('project.json', 'application/json', manifest(state, journal))}
+            onClick={() => void run(() => download('project.json', 'application/json', manifest(state, journal)))}
           >
             <Download size={16} aria-hidden="true" /> 备份当前项目 JSON
           </button>

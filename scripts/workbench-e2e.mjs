@@ -368,7 +368,7 @@ try {
       : route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false }) })
   );
   log('loading isolated workbench');
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.goto(new URL('/', url).href, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
   await page.waitForFunction(() => document.title === 'Front-Series — 设计素材工作台');
   await page.locator('.wb-brand-mark').waitFor();

@@ -1,7 +1,8 @@
-import { getAdapter, getReference, makeRegistryAsset } from './catalog.js';
-import { sourceRecordAt, sourceSnapshotFor, upstreamRevision } from './sources.js';
+import { getReference } from './catalog.js';
+import { sourceSnapshotFor } from './sources.js';
+import { compatible, LOCAL, normalizeAssetRecord, ROLES } from './assetDomain.js';
 import { DEVICES } from './deviceFrames.js';
-import { latestPlanFor, pageById, slotById } from './selectors.js';
+import { assetById, latestPlanFor, pageById, slotById } from './selectors.js';
 import { uuid } from './uuid.js';
 import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES, MAX_REPLAY_ENTRIES, utf8ByteLength } from './documentCodec.js';
 
@@ -11,36 +12,7 @@ export { MAX_REPLAY_ENTRIES };
 export const MAX_LIBRARY_ASSETS = 12000;
 export { DEVICES };
 export { STAGES } from './workbenchConstants.js';
-export const ROLES = {
-  heading: '标题',
-  search: '搜索框',
-  subscribe: '订阅表单',
-  card: '内容卡片',
-  button: '行动按钮',
-  background: '背景',
-  control: '控件',
-  status: '状态'
-};
-// 本地原语与上游目录使用不同命名空间；上游组件资产由项目授权进入分发清单。
-export const LOCAL = {
-  'local/heading': { kind: 'component', roles: ['heading'], label: '基础标题', field: 'text', initial: '让想法成形' },
-  'local/search': {
-    kind: 'component',
-    roles: ['search'],
-    label: '基础搜索框',
-    field: 'placeholder',
-    initial: '搜索内容'
-  },
-  'local/subscribe': {
-    kind: 'component',
-    roles: ['subscribe'],
-    label: '基础订阅表单',
-    field: 'buttonText',
-    initial: '订阅更新'
-  },
-  'local/fade': { kind: 'animation', roles: Object.keys(ROLES), label: '淡入', field: 'durationMs', initial: 400 },
-  'local/rise': { kind: 'animation', roles: Object.keys(ROLES), label: '上移入场', field: 'durationMs', initial: 300 }
-};
+export { compatible, LOCAL, ROLES };
 const own = (o, key) => Object.hasOwn(o, key);
 const REPLAY_INDEX = Symbol('asset replay index');
 const text = value => (typeof value === 'string' ? value.trim().slice(0, 120) : '');
@@ -68,89 +40,13 @@ export function initial(schemaVersion = VERSION) {
   };
 }
 export const getAssets = (s, kind) => (kind === 'animation' ? s.animationAssets : s.componentAssets);
-export function compatible(asset, role, kind) {
-  if (!asset) return false;
-  const local = LOCAL[asset.sourceId];
-  if (own(LOCAL, asset.sourceId))
-    return (
-      local.kind === kind &&
-      local.roles.includes(role) &&
-      asset.sourceVersion === 1 &&
-      asset.licenseStatus === 'local-original'
-    );
-  const source = sourceRecordAt(asset.sourceId, asset.sourceVariant, asset.sourceSnapshot);
-  if (asset.archiveOnly) {
-    // Archived revisions remain visible in the library, but never resolve into bindings.
-    return false;
-  }
-  if (
-    !source ||
-    asset.sourceVersion !== source.sourceVersion ||
-    asset.integrity !== source.integrity ||
-    asset.registryId !== source.registryId
-  )
-    return false;
-  if (source.archived) return false;
-  const adapter = getAdapter(asset.sourceId);
-  if (adapter && asset.previewStatus === 'adapter-ready')
-    return (
-      asset.sourceVariant === 'JS-CSS' &&
-      source.sourceVersion === upstreamRevision &&
-      adapter.kind === kind &&
-      adapter.roles.includes(role)
-    );
-  return (
-    asset.distributionStatus === 'registry-link' &&
-    asset.previewStatus === 'installable-link' &&
-    Boolean(source.entry) &&
-    (kind !== 'animation' || source.schema?.wraps === true) &&
-    asset.roles?.includes(role) &&
-    getReference(asset.sourceId)?.kind === kind
-  );
-}
-function assetData(kind, sourceId, variant, input, value, sourceVersion, integrity, snapshot, requestedRoles) {
-  if (input != null && (typeof input !== 'object' || Array.isArray(input))) return null;
-  if (own(LOCAL, sourceId)) {
-    const def = LOCAL[sourceId];
-    if (def.kind !== kind) return null;
-    const v = input ? input[def.field] : value;
-    if (input && Object.keys(input).some(k => k !== def.field)) return null;
-    if (kind === 'animation' ? !Number.isInteger(v) || v < 100 || v > 2000 : !text(v)) return null;
-    return {
-      sourceId,
-      sourceVariant: 'workbench-native',
-      sourceVersion: 1,
-      licenseStatus: 'local-original',
-      previewStatus: 'adapter-ready',
-      props: { [def.field]: kind === 'component' ? text(v) : v }
-    };
-  }
-  if (getReference(sourceId)?.kind !== kind) return null;
-  const props = input || {};
-  const asset = makeRegistryAsset(sourceId, variant || 'JS-CSS', props, snapshot);
-  if (
-    !asset ||
-    (sourceVersion && sourceVersion !== asset.sourceVersion) ||
-    (integrity && integrity !== asset.integrity)
-  )
-    return null;
-  if (asset.previewStatus === 'adapter-ready') return asset;
-  const allowed = Object.keys(ROLES);
-  const chosen = [
-    ...new Set((Array.isArray(requestedRoles) ? requestedRoles : []).filter(role => Object.hasOwn(ROLES, role)))
-  ];
-  const adapter = getAdapter(sourceId);
-  if (chosen.some(role => !own(ROLES, role) || (adapter && !adapter.roles.includes(role)))) return null;
-  const roles = chosen.length ? chosen : adapter?.roles || (kind === 'animation' ? allowed : []);
-  return { ...asset, distributionStatus: 'registry-link', roles };
-}
 export function resolve(s, slot) {
   // The latest saved plan is what the final preview renders. The old field remains in the
   // schema only so existing journals can be replayed; it is never required or consulted.
   const plan = latestPlanFor(s, slot.id);
   if (!plan) return null;
-  const component = s.componentAssets.find(a => a.assetId === plan.componentAssetId);
-  const animations = plan.animationAssetIds.map(id => s.animationAssets.find(a => a.assetId === id));
+  const component = assetById(s.componentAssets, plan.componentAssetId);
+  const animations = plan.animationAssetIds.map(id => assetById(s.animationAssets, id));
   if (!compatible(component, slot.role, 'component') || animations.some(a => !compatible(a, slot.role, 'animation')))
     return null;
   return { component, animations };
@@ -184,7 +80,7 @@ export function update(s, a, options = {}) {
       return Number.isInteger(a.stage) && a.stage >= 0 && a.stage <= s.unlocked ? { ...s, stage: a.stage } : s;
     case 'continue': {
       if (!kind && !(s.stage === 3 && s.pages.length)) return s;
-      const count = kind && getAssets(s, kind).length;
+      const count = kind && (replayIndex ? replayIndex.assetCounts[kind] : getAssets(s, kind).length);
       if (kind && !count && a.skip !== true) return s;
       return {
         ...s,
@@ -234,17 +130,17 @@ export function update(s, a, options = {}) {
       if (old && a.variant !== undefined && a.variant !== old.sourceVariant) return s;
       const input = old ? { ...old.props, ...a.props } : a.props;
       const snapshot = old?.sourceSnapshot || a.sourceSnapshot;
-      const asset = assetData(
+      const asset = normalizeAssetRecord({
         kind,
         sourceId,
-        old?.sourceVariant || a.variant,
+        variant: old?.sourceVariant || a.variant,
         input,
-        a.value,
-        a.sourceVersion,
-        a.integrity,
+        value: a.value,
+        sourceVersion: a.sourceVersion,
+        integrity: a.integrity,
         snapshot,
-        a.roles ?? old?.roles
-      );
+        requestedRoles: a.roles ?? old?.roles
+      });
       if (
         !asset ||
         (old &&
@@ -261,7 +157,8 @@ export function update(s, a, options = {}) {
           Object.assign(old, next);
         } else {
           s[key].push(next);
-          replayAssets.set(a.id, { kind, asset: next });
+          replayAssets.set(a.id, { kind, asset: next, index: s[key].length - 1 });
+          replayIndex.assetCounts[kind] += 1;
         }
         return { ...s };
       }
@@ -277,7 +174,13 @@ export function update(s, a, options = {}) {
         )
       )
         return s;
-      if (replayIndex) replayAssets.delete(a.id);
+      if (replayIndex) {
+        // Replay keeps deleted entries as tombstones and compacts them before returning state.
+        getAssets(s, kind)[indexed.index] = null;
+        replayAssets.delete(a.id);
+        replayIndex.assetCounts[kind] -= 1;
+        return { ...s };
+      }
       return { ...s, [`${kind}Assets`]: getAssets(s, kind).filter(x => x.assetId !== a.id) };
     }
     case 'addPage': {
@@ -541,7 +444,12 @@ export function replayJournal(journal, schemaVersion = VERSION, { maxLibraryAsse
     throw new TypeError('项目素材库上限无效。');
   }
   let state = initial(schemaVersion);
-  const replayIndex = { assets: new Map(), pages: new Map(), slots: new Map() };
+  const replayIndex = {
+    assets: new Map(),
+    assetCounts: { component: 0, animation: 0 },
+    pages: new Map(),
+    slots: new Map()
+  };
   for (let index = 0; index < journal.length; index++) {
     const a = journal[index];
     let next;
@@ -556,7 +464,7 @@ export function replayJournal(journal, schemaVersion = VERSION, { maxLibraryAsse
       next = state;
     } else {
       next = update(state, a, { replaying: true, [REPLAY_INDEX]: replayIndex });
-      if (next !== state && next.componentAssets.length + next.animationAssets.length > maxLibraryAssets) {
+      if (next !== state && replayIndex.assetCounts.component + replayIndex.assetCounts.animation > maxLibraryAssets) {
         throw Error(`素材库超过 ${maxLibraryAssets.toLocaleString('zh-CN')} 项导入上限；原文件未更改`);
       }
       // Page and slot indexes are maintained by the private replay context in update().
@@ -570,6 +478,12 @@ export function replayJournal(journal, schemaVersion = VERSION, { maxLibraryAsse
           '）；原文件未更改'
       );
     state = next;
+  }
+  if (replayIndex.assetCounts.component !== state.componentAssets.length) {
+    state.componentAssets = state.componentAssets.filter(Boolean);
+  }
+  if (replayIndex.assetCounts.animation !== state.animationAssets.length) {
+    state.animationAssets = state.animationAssets.filter(Boolean);
   }
   return state;
 }

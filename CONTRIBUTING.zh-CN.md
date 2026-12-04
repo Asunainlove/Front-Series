@@ -22,7 +22,7 @@ npm run build:workspace
 npm start
 ```
 
-开发时运行 `npm run dev` 启动开发服务，并在终端输出的 Vite 地址打开 `/asset-wizard`。
+开发工作台时运行 `npm run dev`，打开 Vite 打印的本机地址。只有修改配套素材目录或使用其 registry watcher 时，才需要 `npm run dev:catalog`。
 
 ## 保持产品边界
 

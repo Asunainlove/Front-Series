@@ -19,7 +19,7 @@ flowchart LR
   DS --> L[localStorage + IndexedDB]
   D -. open or create workspace .-> E[Lazy WorkbenchEditor]
   E --> M[Model + catalogue + pinned registry]
-  E --> G[Asset galleries and editors]
+  E -. asset stage .-> G[Lazy asset galleries and editors]
   E -. layout stage .-> C[Lazy responsive Canvas]
   E --> S[Session journal and recovery]
   S --> L
@@ -38,18 +38,19 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 ### Workbench state and persistence
 
 - `src/tools/asset-wizard/Workbench.jsx` is the dashboard shell and request router. It uses `ProjectDashboard.jsx`, `useDashboardSession.js`, and the data-only `exampleCatalog.js`; it does not import the full project model or registry.
-- `WorkbenchEditor.jsx` is loaded only after a workspace is opened or created. It composes setup, candidate stages, delivery, and recovery around `useWorkbenchSession.js`. `studioExample.js` is imported only when an example is opened.
+- `npm run dev` opens the standalone workbench; `npm run dev:catalog` starts the companion site. Only the standalone build uses `workbench-public-assets.mjs` to emit gallery covers, demo images, and the upstream notice instead of copying the catalogue's public directory.
+- `WorkbenchEditor.jsx` loads on open/create, `Candidates.jsx` on entering the asset stages, and `studioExample.js` on opening an example. The editor keeps `projectManifest.js` and the download helper available offline; HTML/brief and ZIP generation load on demand.
 - The responsive `Canvas.jsx` is lazy-loaded at the layout stage; the development history panel is lazy-loaded in development. `AccountPanel.jsx` and the dashboard import/recovery dialog load on their respective user actions.
-- `model.js` defines the schema and reducer. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
+- `model.js` defines the project schema and reducer; `assetDomain.js` owns local primitives, semantic roles, registry asset normalization, and compatibility checks. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
 - `useWorkbenchSession.js` persists the latest recoverable snapshot to browser localStorage and archives drafts in IndexedDB through `persistence.js` / `storage.js`. Account/cloud sync is a separate, explicit action; it is not the default draft store.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
 
 ### Rendering and asset trust boundary
 
-- `catalog.js`, `sources.js`, `registrySchema.js`, and generated registry locks describe the selected public catalog snapshot, source variants, integrity data, dependencies, and supported props.
+- `assetDomain.js` owns the asset trust boundary used by `model.js` and `assemblyRuntime.js`; `catalog.js`, `sources.js`, `registrySchema.js`, and generated registry locks describe the selected public catalog snapshot, source variants, integrity data, dependencies, and supported props.
 - `ReferenceGallery.jsx` and `AssetEditor.jsx` let users compare and configure candidates. A saved asset is not automatically inserted into a page.
 - `Canvas.jsx` edits semantic placeholders and independently stored desktop, tablet, and phone geometry. It does not mount bound component implementations.
-- `assemblyRuntime.js` validates renderer and role compatibility. Final assembly renders only the slot’s latest saved plan when every layer has a verified local preview adapter; a missing or unsupported layer remains an explanatory placeholder rather than falling back to an older plan.
+- `assemblyRuntime.js` validates each slot's latest saved component and motion layers. The canvas, static HTML, and implementation brief all consume the same preview-or-reason result. A blocked layer leaves the entire slot as a placeholder without falling back. The separate installable React export targets the selected registry variants, not the local preview adapters.
 - Upstream work is distributed through pinned registry links and attribution/license metadata. ZIP import validates a bounded allowlist and replays project data; it does not execute imported scripts. `archive.js` packages files, `installPlan.js` resolves installable references, and `exportApp.js` generates the independent Vite + React application.
 
 ### Local and optional services
@@ -87,7 +88,7 @@ flowchart LR
   DS --> L[localStorage + IndexedDB]
   D -. 打开或新建工作区 .-> E[按需加载 WorkbenchEditor]
   E --> M[model + 素材目录 + 固定 registry]
-  E --> G[素材画廊与配置]
+  E -. 素材阶段 .-> G[按需加载素材画廊与配置]
   E -. 页面布局阶段 .-> C[懒加载响应式 Canvas]
   E --> S[会话日志与恢复]
   S --> L
@@ -106,18 +107,19 @@ flowchart LR
 ### 工作台状态与保存
 
 - `src/tools/asset-wizard/Workbench.jsx` 是项目列表壳层与打开请求路由。它组合 `ProjectDashboard.jsx`、`useDashboardSession.js` 和纯数据目录 `exampleCatalog.js`，不导入完整项目 model 或素材 registry。
-- 打开或新建工作区后才加载 `WorkbenchEditor.jsx`；它围绕 `useWorkbenchSession.js` 组合项目设置、候选阶段、交付和恢复流程。只有打开示例时才会导入 `studioExample.js`。
+- `npm run dev` 打开独立工作台；`npm run dev:catalog` 启动配套目录站。仅独立构建使用 `workbench-public-assets.mjs` 输出画廊封面、示例图和上游许可，不复制目录站的整个 public 目录。
+- 打开或新建工作区时加载 `WorkbenchEditor.jsx`，进入素材阶段时加载 `Candidates.jsx`，打开示例时加载 `studioExample.js`。编辑器内置 `projectManifest.js` 和下载助手，离线仍可导出 JSON；HTML、实施说明和 ZIP 则按操作加载。
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
-- `model.js` 定义项目 schema 与 reducer。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
+- `model.js` 定义项目 schema 与 reducer；`assetDomain.js` 独立维护本地原语、语义角色、registry 素材归一化和兼容性校验。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
 - `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。`documentCodec.js` 在历史较大时使用带 gzip、条目数和 CRC 校验的压缩封装；完整 journal 仍保留在内存中，因此撤销、重做和导出不会静默丢历史。解压后的 journal 最多 50,000 条、历史展开数据最多 64 MB；编辑达到 50,000 条时，session 会暂停新的可记录修改，撤销后再继续，保证当前快照始终可导出和恢复。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。持久化失败时工作区保持可编辑，并提供 JSON/ZIP 备份入口。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界
 
-- `catalog.js`、`sources.js`、`registrySchema.js` 和生成的 registry 锁定文件描述选定的公开素材快照、来源变体、完整性数据、依赖及受支持的 props。
+- `assetDomain.js` 为 `model.js` 与 `assemblyRuntime.js` 提供统一的素材信任边界；`catalog.js`、`sources.js`、`registrySchema.js` 和生成的 registry 锁定文件描述选定的公开素材快照、来源变体、完整性数据、依赖及受支持的 props。
 - `ReferenceGallery.jsx` 与 `AssetEditor.jsx` 负责候选比较和素材配置。保存素材不会自动把它放入页面。
 - `Canvas.jsx` 编辑语义占位，以及分别保存的桌面、平板和手机几何布局；此处不会挂载绑定组件实现。
-- `assemblyRuntime.js` 校验 renderer 与槽位角色兼容性。最终装配只有在最新保存的方案中所有层都具备已验证的本地预览 adapter 时才渲染组件；缺失或不支持的层会显示原因，不会退回旧方案。
+- `assemblyRuntime.js` 校验每个槽位最新保存的组件和动效。画布、静态 HTML 与实施说明共用同一个可预览结果或原因；任意一层受阻则整槽占位，不退回旧方案。另行安装的 React 导出项目使用所选 registry 变体，而非工作台本地预览 adapter。
 - 上游作品通过固定 registry 链接分发，并保留来源/许可元数据。ZIP 导入只读取受限 allowlist 并重放项目数据，不执行导入脚本。`archive.js` 负责打包，`installPlan.js` 解析可安装引用，`exportApp.js` 生成独立 Vite + React 应用。
 
 ### 本地与可选服务

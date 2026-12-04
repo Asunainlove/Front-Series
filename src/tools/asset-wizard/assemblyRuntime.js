@@ -1,6 +1,8 @@
 import { getAdapter, getReference, loadAdapter, normalizeAdapterProps, normalizeRegistryProps } from './catalog.js';
-import { LOCAL, compatible, resolve } from './model.js';
+import { assetById, latestPlanFor } from './selectors.js';
+import { compatible, LOCAL } from './assetDomain.js';
 import { sourceRecordAt, upstreamRevision } from './sources.js';
+import { demoPhotos } from './workbenchMedia.js';
 
 // Keep loaders in application code. A registry entry, snapshot, URL or prop in a project is never an import target.
 // These four additional public src/content modules actually render their children inside their effect surface.
@@ -37,12 +39,8 @@ const photoGalleries = new Set([
   'Components/DriftWall',
   'Components/Stack'
 ]);
-const samplePhotos = [
-  ['day-landscape', '日间风景'],
-  ['night-sky', '夜空'],
-  ['day-portrait', '日间人像']
-].map(([file, title]) => {
-  const image = `${import.meta.env?.BASE_URL ?? '/'}assets/demo/${file}.webp`;
+const samplePhotos = demoPhotos.map(([file, title]) => {
+  const image = `${import.meta.env?.BASE_URL ?? '/'}assets/demo/${file}`;
   return { image, src: image, title, label: title, alt: title };
 });
 function contentIssue(id, props) {
@@ -176,18 +174,24 @@ export function selectionIssue(choices, componentId, animationIds) {
   return '';
 }
 
-/** Return the latest saved slot plan only when every layer is safe to mount locally. */
-export function resolvePreview(state, slot) {
-  const match = resolve(state, slot);
-  if (!match) return null;
-  const componentRecipe = assemblyRecipe(match.component, 'component');
-  if (!componentRecipe.ready) {
-    const reason = componentRecipe.reason || '组件配方无法在本地预览';
-    return { ...match, previewIssue: match.component.name + '：' + reason };
+/** A blocked layer invalidates the whole slot. Never expose a partial or older match to renderers. */
+export function previewForSlot(state, slot) {
+  const blocked = issue => ({ slot, preview: null, issue });
+  const plan = latestPlanFor(state, slot.id);
+  if (!plan) return blocked('尚未保存组件方案');
+  if (!plan.componentAssetId) return blocked('最新方案没有选择组件');
+
+  const component = assetById(state.componentAssets, plan.componentAssetId);
+  const animations = plan.animationAssetIds.map(id => assetById(state.animationAssets, id));
+  for (const [kind, assets] of [
+    ['component', [component]],
+    ['animation', animations]
+  ]) {
+    for (const asset of assets) {
+      if (!asset) return blocked('找不到原绑定的资产');
+      const choice = bindingChoice(asset, kind, slot.role);
+      if (!choice.ready) return blocked(`${asset.name}：${choice.reason}`);
+    }
   }
-  for (const asset of match.animations) {
-    const recipe = assemblyRecipe(asset, 'animation');
-    if (!recipe.ready) return { ...match, previewIssue: asset.name + '：' + (recipe.reason || '动效配方无法在本地预览') };
-  }
-  return match;
+  return { slot, preview: { component, animations }, issue: '' };
 }

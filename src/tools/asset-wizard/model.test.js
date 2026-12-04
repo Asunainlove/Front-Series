@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, replayJournal, update, resolve, restore } from './model.js';
 import { getComponentCatalog } from '../../utils/catalog.js';
 import { componentMap } from '../../constants/Components.js';
-import { manifest, staticPreview } from './delivery.js';
+import { staticPreview } from './delivery.js';
+import { manifest } from './projectManifest.js';
 import { references, getAdapter } from './catalog.js';
 import { sourceRecord, sourceSnapshotFor } from './sources.js';
 import { compareProject, migrateDocument } from './migration.js';
@@ -150,6 +151,25 @@ test('registry entry、fingerprint 和 variant 被 binding resolver 核验', () 
   assert.ok(resolve(assigned, slot));
   assert.equal(resolve({ ...assigned, componentAssets: [{ ...asset, integrity: 'tampered' }] }, slot), null);
   assert.equal(resolve({ ...assigned, componentAssets: [{ ...asset, sourceVariant: 'TS-CSS' }] }, slot), null);
+});
+
+test('asset resolution preserves first-match behavior and rebuilds indexes for replacement arrays', () => {
+  const state = run([
+    start,
+    save,
+    { type: 'continue' },
+    { type: 'continue', skip: true },
+    { type: 'addPage', id: 'id-page', name: '首页' },
+    { type: 'addSlot', id: 'id-slot', pageId: 'id-page', role: 'heading' },
+    { ...plan, animationIds: [] }
+  ]);
+  const slot = state.pages[0].slots[0];
+  const first = { ...state.componentAssets[0] };
+  const duplicate = { ...first, sourceVersion: 'invalid' };
+  const duplicateState = { ...state, componentAssets: [first, duplicate] };
+
+  assert.equal(resolve(duplicateState, slot).component, first);
+  assert.equal(resolve({ ...duplicateState, componentAssets: [duplicate] }, slot), null);
 });
 
 test('不完整 schema 不会自动生成可执行 adapter', () => {
@@ -555,6 +575,38 @@ test('indexed asset replay preserves edit, deletion, and ID reuse behavior', () 
 
   assert.deepEqual(replayJournal(journal), expected);
   assert.equal(replayJournal(journal).componentAssets[0].name, '标题 C');
+});
+
+test('indexed replay uses live asset counts and compacts deletions without changing order', () => {
+  const second = { ...save, id: 'id-second', name: '标题 B' };
+  const reused = { ...save, name: '标题 A2' };
+  const journal = [start, save, second, { type: 'deleteAsset', id: save.id }, reused, { type: 'continue' }];
+  const expected = journal.reduce((state, action) => update(state, action, { replaying: true }), initial());
+  const replayed = replayJournal(journal);
+
+  assert.deepEqual(replayed, expected);
+  assert.deepEqual(
+    replayed.componentAssets.map(asset => asset.assetId),
+    [second.id, save.id]
+  );
+  assert.equal(replayed.decisions.component, 'saved');
+
+  const emptied = [start, save, { type: 'deleteAsset', id: save.id }, { type: 'continue', skip: true }];
+  const emptyExpected = emptied.reduce((state, action) => update(state, action, { replaying: true }), initial());
+  const emptyReplay = replayJournal(emptied);
+
+  assert.deepEqual(emptyReplay, emptyExpected);
+  assert.deepEqual(emptyReplay.componentAssets, []);
+  assert.equal(emptyReplay.decisions.component, 'skipped');
+});
+
+test('indexed replay library cap counts live assets after deletion and ID reuse', () => {
+  const journal = [start, save, { type: 'deleteAsset', id: save.id }, { ...save, name: '标题 B' }];
+  const replayed = replayJournal(journal, 2, { maxLibraryAssets: 1 });
+
+  assert.equal(replayed.componentAssets.length, 1);
+  assert.equal(replayed.componentAssets[0].assetId, save.id);
+  assert.equal(replayed.componentAssets[0].name, '标题 B');
 });
 
 test('indexed replay keeps asset IDs globally unique while allowing reuse after deletion', () => {

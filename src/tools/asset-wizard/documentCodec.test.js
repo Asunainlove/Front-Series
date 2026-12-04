@@ -1,7 +1,14 @@
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { expandJournalDocument, packJournalDocument, prepareJournalDocumentAsync } from './documentCodec.js';
+import { gzipSync } from 'fflate';
+import {
+  expandJournalDocument,
+  JOURNAL_ARCHIVE_ENCODING,
+  MAX_EXPANDED_DOCUMENT_BYTES,
+  packJournalDocument,
+  prepareJournalDocumentAsync
+} from './documentCodec.js';
 
 test('large journals round-trip losslessly in a bounded gzip envelope', async () => {
   const journal = Array.from({ length: 12_001 }, (_, index) => ({
@@ -44,4 +51,49 @@ test('compressed journals reject conflicting, malformed, and inflated-count meta
       }),
     /压缩包无效/
   );
+});
+
+test('compressed journals reject invalid UTF-8 instead of silently replacing bytes', () => {
+  const invalidJournalBytes = Uint8Array.from([0x5b, 0x22, 0xff, 0x22, 0x5d]);
+  const packed = {
+    schemaVersion: 2,
+    journalArchive: {
+      encoding: JOURNAL_ARCHIVE_ENCODING,
+      entryCount: 1,
+      data: Buffer.from(gzipSync(invalidJournalBytes)).toString('base64')
+    }
+  };
+
+  assert.throws(() => expandJournalDocument(packed), /压缩包无效/);
+});
+
+test('compressed journals reject concatenated gzip members even when the final trailer matches', () => {
+  const journal = [{ type: 'start', name: '单成员', projectType: '作品集' }];
+  const journalBytes = new TextEncoder().encode(JSON.stringify(journal));
+  const compressed = Buffer.concat([gzipSync(new Uint8Array()), gzipSync(journalBytes)]);
+  const packed = {
+    schemaVersion: 2,
+    journalArchive: {
+      encoding: JOURNAL_ARCHIVE_ENCODING,
+      entryCount: journal.length,
+      data: compressed.toString('base64')
+    }
+  };
+
+  assert.throws(() => expandJournalDocument(packed), /压缩包无效/);
+});
+
+test('compressed journals enforce the expanded-size limit even when gzip size metadata is understated', () => {
+  const compressed = Buffer.from(gzipSync(new Uint8Array(MAX_EXPANDED_DOCUMENT_BYTES + 1)));
+  compressed.writeUInt32LE(1, compressed.length - 4);
+  const packed = {
+    schemaVersion: 2,
+    journalArchive: {
+      encoding: JOURNAL_ARCHIVE_ENCODING,
+      entryCount: 0,
+      data: compressed.toString('base64')
+    }
+  };
+
+  assert.throws(() => expandJournalDocument(packed), /压缩包无效/);
 });

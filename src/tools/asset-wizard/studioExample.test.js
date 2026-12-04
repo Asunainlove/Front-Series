@@ -4,7 +4,7 @@ import { assemblyExamples, createStudioExample } from './studioExample.js';
 import { readPackage, exportPackage } from './archive.js';
 import { appFiles } from './exportApp.js';
 import { transformWithOxc } from 'vite';
-import { resolvePreview } from './assemblyRuntime.js';
+import { previewForSlot } from './assemblyRuntime.js';
 import { uuid } from './uuid.js';
 
 for (const example of assemblyExamples) {
@@ -37,8 +37,8 @@ for (const example of assemblyExamples) {
       assert.ok(state.layouts[slot.id].desktop);
       assert.ok(state.layouts[slot.id].tablet);
       assert.ok(state.layouts[slot.id].phone);
-      const preview = resolvePreview(state, slot);
-      assert.ok(preview && !preview.previewIssue, `${slot.name}: ${preview?.previewIssue || 'missing binding'}`);
+      const { preview, issue } = previewForSlot(state, slot);
+      assert.ok(preview, `${slot.name}: ${issue}`);
       const { desktop, tablet, phone } = state.layouts[slot.id];
       assert.ok(tablet && phone);
       assert.notDeepEqual(phone, desktop);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDraftWriter, createSerialQueue } from './persistence.js';
-import { restore } from './model.js';
+import { MAX_REPLAY_ENTRIES, restore } from './model.js';
 
 test('serial queue preserves snapshot order when writes overlap', async () => {
   const queue = createSerialQueue(),
@@ -190,4 +190,29 @@ test('cancelPending prevents an in-flight snapshot from restoring an older works
   assert.equal(result.stale, true);
   await writer.afterWrites(() => true);
   assert.deepEqual(writes, []);
+});
+
+test('a failed async preparation does not block operations waiting on writes', async () => {
+  const writer = createDraftWriter(
+    () => {},
+    async () => true
+  );
+  const pending = writer.saveAsync({
+    workspaceId: 'wb-invalid-preparation',
+    journal: Array(MAX_REPLAY_ENTRIES + 1).fill(null)
+  });
+  const waiting = writer.afterWrites(() => 'read complete');
+  const [saveResult, waitingResult] = await Promise.all([
+    pending.then(
+      value => ({ value }),
+      error => ({ error })
+    ),
+    waiting.then(
+      value => ({ value }),
+      error => ({ error })
+    )
+  ]);
+
+  assert.match(saveResult.error?.message || '', /安全上限/);
+  assert.deepEqual(waitingResult, { value: 'read complete' });
 });

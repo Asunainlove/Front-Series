@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { manifest } from '../src/tools/asset-wizard/delivery.js';
+import { manifest } from '../src/tools/asset-wizard/projectManifest.js';
 import { resolve, restore } from '../src/tools/asset-wizard/model.js';
 import { createWorkspaceStore } from './store.js';
 import { createWorkspaceServer, isLanRequestAllowed, parseWorkspaceServiceConfig } from './server.js';
