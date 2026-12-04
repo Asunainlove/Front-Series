@@ -51,7 +51,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 - `ReferenceGallery.jsx` and `AssetEditor.jsx` let users compare and configure candidates. A saved asset is not automatically inserted into a page.
 - `Canvas.jsx` edits semantic placeholders and independently stored desktop, tablet, and phone geometry. It does not mount bound component implementations.
 - `assemblyRuntime.js` validates each slot's latest saved component and motion layers. The canvas, static HTML, and implementation brief all consume the same preview-or-reason result. A blocked layer leaves the entire slot as a placeholder without falling back. The separate installable React export targets the selected registry variants, not the local preview adapters.
-- Upstream work is distributed through pinned registry links and attribution/license metadata. ZIP import validates a bounded allowlist and replays project data; it does not execute imported scripts. `archive.js` packages files, `installPlan.js` resolves installable references, and `exportApp.js` generates the independent Vite + React application.
+- Upstream work is distributed through pinned registry links and attribution/license metadata. ZIP import validates a bounded allowlist and replays project data; it does not execute imported scripts. `exportProjection.js` maps saved slots to the distribution assets, retaining per-asset props. `exportApp.js` packages that projection with the standalone JSX in `exportRuntimeTemplate.js` and the dependencies resolved by `installPlan.js`. Repeated bindings reuse eligibility checks only within a single render or export, keyed by saved asset, role, and kind.
 
 ### Local and optional services
 
@@ -121,7 +121,7 @@ flowchart LR
 - `ReferenceGallery.jsx` 与 `AssetEditor.jsx` 负责候选比较和素材配置。保存素材不会自动把它放入页面。
 - `Canvas.jsx` 编辑语义占位，以及分别保存的桌面、平板和手机几何布局；此处不会挂载绑定组件实现。
 - `assemblyRuntime.js` 校验每个槽位最新保存的组件和动效。画布、静态 HTML 与实施说明共用同一个可预览结果或原因；任意一层受阻则整槽占位，不退回旧方案。另行安装的 React 导出项目使用所选 registry 变体，而非工作台本地预览 adapter。
-- 上游作品通过固定 registry 链接分发，并保留来源/许可元数据。ZIP 导入只读取受限 allowlist 并重放项目数据，不执行导入脚本。`archive.js` 负责打包，`installPlan.js` 解析可安装引用，`exportApp.js` 生成独立 Vite + React 应用。
+- 上游作品通过固定 registry 链接分发，并保留来源/许可元数据。ZIP 导入只读取受限文件列表、重放项目数据，不执行导入脚本。`exportProjection.js` 将槽位映射到选定的分发资产，并保留各自的属性。`exportApp.js` 组合这些数据、`exportRuntimeTemplate.js` 中的独立 JSX，以及 `installPlan.js` 解析出的依赖。仅在单次渲染或导出中复用校验结果，并区分保存的资产、槽位角色和组件或动效类型。
 
 ### 本地与可选服务
 

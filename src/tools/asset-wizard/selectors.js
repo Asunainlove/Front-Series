@@ -33,3 +33,15 @@ export function assetById(assets, assetId) {
   return index.get(assetId) || null;
 }
 export const assetsForRole = (assets, predicate) => (Array.isArray(assets) ? assets : []).filter(predicate);
+
+// Used for one export or render pass. Never reuse eligibility across edits or distinct saved assets.
+export function memoizeAssetCheck(check) {
+  const cache = new Map();
+  return (asset, role, kind) => {
+    let results = cache.get(asset);
+    if (!results) cache.set(asset, (results = new Map()));
+    const key = `${kind}:${role}`;
+    if (!results.has(key)) results.set(key, check(asset, role, kind));
+    return results.get(key);
+  };
+}

@@ -14,7 +14,7 @@ import {
 import { DEVICES, DEVICE_QUERIES, DEVICE_RATIOS } from './deviceFrames.js';
 import { rect, uid } from './model.js';
 import { ROLES } from './assetDomain.js';
-import { bindingChoice, previewForSlot, selectionIssue } from './assemblyRuntime.js';
+import { bindingChoice, createSlotPreviewer, selectionIssue } from './assemblyRuntime.js';
 import { latestPlanFor, layoutFor, pageById, slotInPage } from './selectors.js';
 import { PageSearchContext } from './PageSearchContext.js';
 const AssemblyNode = lazy(async () => {
@@ -410,7 +410,7 @@ export default function Canvas({ state, send, final = false, fixedDevice, onPage
     slot = slotInPage(state, page?.id, slotId),
     menuSlot = slotInPage(state, page?.id, bindingMenu?.slotId);
   const box = slot && layoutFor(state, slot.id, device);
-  const previews = useMemo(() => (page?.slots || []).map(item => previewForSlot(state, item)), [page, state]);
+  const previews = useMemo(() => (page?.slots || []).map(createSlotPreviewer(state)), [page, state]);
   const bindButton = useRef(null);
 
   function openPage(id) {

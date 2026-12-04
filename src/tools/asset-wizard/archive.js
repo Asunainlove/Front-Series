@@ -1,7 +1,7 @@
 import { zipSync, strToU8 } from 'fflate';
 import { brief } from './delivery.js';
 import { manifest } from './projectManifest.js';
-import { appFiles } from './exportApp.js';
+import { appFiles, EXPORTED_NODE_MIN } from './exportApp.js';
 import { restore } from './model.js';
 import { license, licenseUrl } from './sources.js';
 const json = value => JSON.stringify(value, null, 2);
@@ -65,7 +65,8 @@ export function packageFiles(state, journal) {
     'README.md':
       '# ' +
       state.project.name +
-      '\n\n在 app 目录使用 Node 22 或以上版本运行以下命令。首次安装依赖和选用的公开组件需要网络。\n\n```sh\nnpm install\nnpm run assets\nnpm run dev\n```\n\n用 npm run build 生成静态站点。有对应版本的本地 registry 时，可执行 npm run assets -- /path/to/public/r。组件库包含所有保存项，装配应用使用每个槽位最新保存的可预览方案。\n\n把 ZIP 或 project.json 导回工作台可继续编辑。'
+      `\n\n在 app 目录使用 Node.js ${EXPORTED_NODE_MIN} 或以上版本运行以下命令。首次安装依赖和选用的公开组件需要网络。` +
+      '\n\n```sh\nnpm install\nnpm run assets\nnpm run dev\n```\n\n用 npm run build 生成静态站点。有对应版本的本地 registry 时，可执行 npm run assets -- /path/to/public/r。组件库包含所有保存项；装配应用按每个槽位最后保存的方案使用对应的分发版本。\n\n把 ZIP 或 project.json 导回工作台可继续编辑。'
   };
 }
 const crcTable = Uint32Array.from({ length: 256 }, (_, v) => {

@@ -112,6 +112,7 @@ jobs:
           WORKBENCH_CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           npm run test:workbench:e2e
+          npm run test:workbench:export
           npm run test:workbench:account
           npm run test:router:e2e
           npm run test:workbench:preview -- dist-workspace

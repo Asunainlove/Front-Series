@@ -56,7 +56,7 @@ npm run assets
 npm run dev
 ```
 
-导出应用会安装所选用的上游组件，不依赖工作台服务。静态 HTML 不会执行这些组件，不能用它代替完整交互验收。
+导出应用需要 Node.js 22.12.0 或更高版本。它会安装选用的上游组件，不依赖工作台服务。静态 HTML 不会执行这些组件，不能用它代替完整交互验收。
 
 ## 架构与验证
 
@@ -65,14 +65,17 @@ npm run dev
 - **草稿恢复**：快照与项目库共用保存版本。即使只有一侧写入成功，也能从「我的项目」重开；无法判断先后的旧草稿会让你选择副本。两侧都不可写时，请保持标签页打开，下载含历史的完整 JSON。这份备份可离线导出；清除浏览器数据前，请另存一份。
 - **服务边界**：账号、SQLite 同步与只读分享是可选功能。SQLite 默认位于 `~/.front-series/workspace.sqlite`。`npm run start:lan` 用于已构建工作台的可信局域网预览，普通 HTTP 不适合传递敏感内容。
 
-| 验证内容                                 | 命令                                                                                |
-| ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| 工作台模型、历史回放、示例与素材包往返   | `npm run test:workbench`                                                            |
-| 本机 Git 历史、SQLite 服务与只读分享     | `npm run test:local-git-service`、`npm run test:workspace-service`                  |
-| 生产前端、响应式画布、离线备份与下载回放 | `npm run build:workspace` 后运行 `npm run test:workbench:preview -- dist-workspace` |
-| 代码与文档                               | `npm run lint`、`npm run format:check`、`npm run docs:check`                        |
+| 验证内容                                       | 命令                                                                                |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 工作台模型、历史回放、示例与素材包往返         | `npm run test:workbench`                                                            |
+| 本机 Git 历史、SQLite 服务与只读分享           | `npm run test:local-git-service`、`npm run test:workspace-service`                  |
+| 生产前端、响应式画布、离线备份与下载回放       | `npm run build:workspace` 后运行 `npm run test:workbench:preview -- dist-workspace` |
+| 从 ZIP 构建 React 应用，核对作者内容与搜索导航 | `npm run test:workbench:export`                                                     |
+| 代码与文档                                     | `npm run lint`、`npm run format:check`、`npm run docs:check`                        |
 
 浏览器验收需要 Chrome 或 Chromium，可通过 `WORKBENCH_CHROME` 指定路径。完整检查清单见 [CI 配置](.github/workflows/ci.yml)，模块图和服务边界见[架构说明](ARCHITECTURE.md#简体中文)。
+
+`npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时。输出是各运行七次的中位数，不含安装、构建或磁盘读写。
 
 ## 来源与许可
 

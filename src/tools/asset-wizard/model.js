@@ -40,14 +40,14 @@ export function initial(schemaVersion = VERSION) {
   };
 }
 export const getAssets = (s, kind) => (kind === 'animation' ? s.animationAssets : s.componentAssets);
-export function resolve(s, slot) {
+export function resolve(s, slot, fits = compatible) {
   // The latest saved plan is what the final preview renders. The old field remains in the
   // schema only so existing journals can be replayed; it is never required or consulted.
   const plan = latestPlanFor(s, slot.id);
   if (!plan) return null;
   const component = assetById(s.componentAssets, plan.componentAssetId);
   const animations = plan.animationAssetIds.map(id => assetById(s.animationAssets, id));
-  if (!compatible(component, slot.role, 'component') || animations.some(a => !compatible(a, slot.role, 'animation')))
+  if (!fits(component, slot.role, 'component') || animations.some(a => !fits(a, slot.role, 'animation')))
     return null;
   return { component, animations };
 }

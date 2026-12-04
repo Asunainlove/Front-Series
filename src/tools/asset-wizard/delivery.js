@@ -1,10 +1,11 @@
 import { responsiveBoardCss } from './deviceFrames.js';
-import { previewForSlot } from './assemblyRuntime.js';
+import { createSlotPreviewer } from './assemblyRuntime.js';
 import { getAdapter } from './adapterRegistry.js';
 import { licenseUrl } from './sources.js';
 import { listReferences } from './projectManifest.js';
 
 export function brief(s) {
+  const previewSlot = createSlotPreviewer(s);
   return [
     `# ${s.project.name}`,
     `类型：${s.project.type}`,
@@ -14,7 +15,7 @@ export function brief(s) {
     ...s.pages.flatMap(page => [
       `### ${page.name}`,
       ...page.slots.map(slot => {
-        const { preview, issue } = previewForSlot(s, slot);
+        const { preview, issue } = previewSlot(slot);
         return `- ${slot.name}：${preview ? preview.component.name : `占位：${issue}`}（${slot.role}）`;
       })
     ]),
@@ -47,6 +48,7 @@ function staticAssetMarkup(asset) {
 }
 
 export function staticPreview(s) {
+  const previewSlot = createSlotPreviewer(s);
   const css = { desktop: '', tablet: '', phone: '' };
   const pages = s.pages
     .map(
@@ -58,7 +60,7 @@ export function staticPreview(s) {
               const box = s.layouts[slot.id]?.[device];
               if (box) css[device] += `#${id}{left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%}`;
             }
-            const { preview: match, issue } = previewForSlot(s, slot);
+            const { preview: match, issue } = previewSlot(slot);
             let html = `<span>${esc(slot.name)} · 暂不可预览：${esc(issue)}</span>`;
             if (match) {
               html = staticAssetMarkup(match.component);

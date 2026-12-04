@@ -45,6 +45,8 @@
     "pro:sync": "node scripts/syncProCatalog.js",
     "pro:sync:check": "node scripts/syncProCatalog.js --check",
     "test:workbench:e2e": "node scripts/workbench-e2e.mjs",
+    "test:workbench:export": "node scripts/workbench-export-e2e.mjs",
+    "bench:workbench:export": "node scripts/workbench-export-bench.mjs",
     "test:workbench:account": "node scripts/workbench-account-e2e.mjs",
     "test:workbench:preview": "node scripts/workbench-preview-e2e.mjs",
     "test:router:e2e": "node scripts/react-router-e2e.mjs",

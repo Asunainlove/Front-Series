@@ -56,7 +56,7 @@ npm run assets
 npm run dev
 ```
 
-The exported app installs the selected upstream assets and runs without the workbench service. The standalone HTML snapshot does not execute those assets; use the React app when reviewing interactions.
+The exported app requires Node.js 22.12.0 or newer. It installs the selected upstream assets and runs without the workbench service. The standalone HTML snapshot does not execute those assets; use the React app when reviewing interactions.
 
 ## Architecture and verification
 
@@ -65,14 +65,17 @@ The exported app installs the selected upstream assets and runs without the work
 - **Draft recovery**: the fast snapshot and the project archive share a save revision. Either can reopen a project from the dashboard. When older copies disagree and cannot be ordered, you choose which copy to open. If both writes fail, keep the tab open and download the complete JSON with history; this works offline. Keep a separate backup before clearing browser data.
 - **Services**: accounts, SQLite sync, and read-only sharing are optional. SQLite defaults to `~/.front-series/workspace.sqlite`. Use `npm run start:lan` for a built workbench on a trusted LAN; plain HTTP is not suitable for sensitive data.
 
-| Check                                                                  | Command                                                                            |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Workbench model, journal replay, examples, and ZIP round-trips         | `npm run test:workbench`                                                           |
-| Local Git history, SQLite service, and read-only sharing               | `npm run test:local-git-service` and `npm run test:workspace-service`              |
-| Production UI, responsive canvas, offline backups, and download replay | `npm run build:workspace`, then `npm run test:workbench:preview -- dist-workspace` |
-| Code and documentation                                                 | `npm run lint`, `npm run format:check`, and `npm run docs:check`                   |
+| Check                                                                    | Command                                                                            |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Workbench model, journal replay, examples, and ZIP round-trips           | `npm run test:workbench`                                                           |
+| Local Git history, SQLite service, and read-only sharing                 | `npm run test:local-git-service` and `npm run test:workspace-service`              |
+| Production UI, responsive canvas, offline backups, and download replay   | `npm run build:workspace`, then `npm run test:workbench:preview -- dist-workspace` |
+| Authored content and search navigation in a React app built from its ZIP | `npm run test:workbench:export`                                                    |
+| Code and documentation                                                   | `npm run lint`, `npm run format:check`, and `npm run docs:check`                   |
 
 Browser checks require Chrome or Chromium; set `WORKBENCH_CHROME` to select an executable. See the [CI workflow](.github/workflows/ci.yml) for the full check list and the [architecture guide](ARCHITECTURE.md#english) for module and service boundaries.
+
+`npm run bench:workbench:export` times React source, static HTML, and brief generation for 1,000 slots reusing one saved asset. Each figure is the median of seven runs; install, build, and disk I/O are excluded.
 
 ## Attribution and licensing
 

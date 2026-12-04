@@ -75,7 +75,6 @@ test('灵感索引的导出应用把匹配结果作为可操作的页面导航',
   const main = files['app/src/main.jsx'];
   assert.ok(site.pages.some(page => page.name === '索引首页'));
   assert.ok(site.pages.some(page => page.name === '交互实验'));
-  assert.match(main, /const matches=search&&submitted\?pages\.filter/);
   assert.match(main, /aria-label="页面搜索结果"/);
   assert.match(main, /onNavigate\(result\.id\)/);
   const compiled = await transformWithOxc(main, 'src/main.jsx', { lang: 'jsx' });

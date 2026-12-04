@@ -21,6 +21,9 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- Exported CardSwap and Folder components retain their authored text instead of showing upstream examples. Editing a search field clears stale results. A production ZIP browser check exercises both behaviors.
+- Repeated bindings in the canvas, static HTML, implementation brief, and React export reuse per-asset validation within each pass. `npm run bench:workbench:export` reproduces the repeated-binding workload.
+
 - Reopening a draft reconciles localStorage and IndexedDB by save revision, including after an undo. A project with only a local snapshot remains on the dashboard. Navigation waits for pending saves; when neither store accepts an edit, the complete offline JSON backup remains available. Reopening an unchanged, mirrored draft no longer writes either store.
 
 - `npm run dev` now opens the standalone Front-Series dashboard. The dedicated production build ships only workbench media, not the full catalogue, tools, or public registry.

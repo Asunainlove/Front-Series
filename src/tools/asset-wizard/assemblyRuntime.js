@@ -1,5 +1,6 @@
 import { getAdapter, getReference, loadAdapter, normalizeAdapterProps, normalizeRegistryProps } from './catalog.js';
-import { assetById, latestPlanFor } from './selectors.js';
+import { assetById, latestPlanFor, memoizeAssetCheck } from './selectors.js';
+import { withAuthoredContent } from './authoredContent.js';
 import { compatible, LOCAL } from './assetDomain.js';
 import { sourceRecordAt, upstreamRevision } from './sources.js';
 import { demoPhotos } from './workbenchMedia.js';
@@ -132,17 +133,13 @@ export function assemblyRecipe(asset, kind) {
   const reason = contentIssue(sourceId, props);
   if (reason) return denied(reason);
   let note = '';
-  // Both take React element children or an items collection. Deliver the saved plain text through
-  // the collection instead of letting their element-only filter discard it and show demo cards.
-  if (sourceId === 'Components/CardSwap') props.items = [{ title: props.children }];
-  if (sourceId === 'Components/Folder') props.items = [props.children];
   if (photoGalleries.has(sourceId)) {
     note = '使用本地示例图片';
     if (sourceId !== 'Components/Stack') props.items = samplePhotos;
   }
   return {
     ready: true,
-    props,
+    props: withAuthoredContent(sourceId, props),
     note,
     cardImages: sourceId === 'Components/Stack' ? samplePhotos : undefined,
     implementation: 'JS-CSS',
@@ -175,7 +172,9 @@ export function selectionIssue(choices, componentId, animationIds) {
 }
 
 /** A blocked layer invalidates the whole slot. Never expose a partial or older match to renderers. */
-export function previewForSlot(state, slot) {
+const choiceForRole = (asset, role, kind) => bindingChoice(asset, kind, role);
+
+export function previewForSlot(state, slot, check = choiceForRole) {
   const blocked = issue => ({ slot, preview: null, issue });
   const plan = latestPlanFor(state, slot.id);
   if (!plan) return blocked('尚未保存组件方案');
@@ -189,9 +188,14 @@ export function previewForSlot(state, slot) {
   ]) {
     for (const asset of assets) {
       if (!asset) return blocked('找不到原绑定的资产');
-      const choice = bindingChoice(asset, kind, slot.role);
+      const choice = check(asset, slot.role, kind);
       if (!choice.ready) return blocked(`${asset.name}：${choice.reason}`);
     }
   }
   return { slot, preview: { component, animations }, issue: '' };
+}
+
+export function createSlotPreviewer(state) {
+  const check = memoizeAssetCheck(choiceForRole);
+  return slot => previewForSlot(state, slot, check);
 }

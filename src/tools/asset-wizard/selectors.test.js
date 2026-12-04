@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { latestPlanFor, layoutFor, pageById, slotById, slotInPage } from './selectors.js';
+import { latestPlanFor, layoutFor, memoizeAssetCheck, pageById, slotById, slotInPage } from './selectors.js';
 
 const state = {
   pages: [
@@ -10,6 +10,25 @@ const state = {
   layouts: { 'slot-a': { desktop: { x: 1, y: 2, w: 3, h: 4 } } },
   bindings: { 'slot-a': { activeBindingPlanId: 'plan-a', plans: [{ bindingPlanId: 'plan-a', name: 'A' }] } }
 };
+
+test('eligibility reuse is scoped to the saved asset object, role, kind and current pass', () => {
+  let calls = 0;
+  const evaluate = (asset, role, kind) => {
+    calls++;
+    return asset.ready && role === 'card' && kind === 'component';
+  };
+  const check = memoizeAssetCheck(evaluate);
+  const saved = { assetId: 'id-asset', ready: true };
+  assert.equal(check(saved, 'card', 'component'), true);
+  assert.equal(check(saved, 'card', 'component'), true);
+  assert.equal(check(saved, 'card', 'animation'), false);
+  assert.equal(check(saved, 'heading', 'component'), false);
+  assert.equal(check(saved, 'heading', 'component'), false);
+  assert.equal(check({ ...saved, ready: false }, 'card', 'component'), false);
+  assert.equal(calls, 4);
+  assert.equal(memoizeAssetCheck(evaluate)(saved, 'card', 'component'), true);
+  assert.equal(calls, 5);
+});
 
 test('selectors keep page/slot/layout/binding queries pure and scoped', () => {
   assert.equal(pageById(state, 'page-b').id, 'page-b');
