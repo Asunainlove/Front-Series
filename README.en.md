@@ -1,11 +1,15 @@
 <div align="center">
   <img src="src/assets/front-series-mark.svg" width="64" height="64" alt="Front-Series mark" />
   <h1>Front-Series</h1>
-  <p><strong>Compose responsive pages in the browser. Hand them off as a React project.</strong></p>
-  <p>Save components and motion, then arrange them independently for desktop, tablet, and phone. No account required.</p>
-  <p><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#exports-and-handoff">Exports and handoff</a> · <a href="ARCHITECTURE.md#english">Architecture</a></p>
+  <p><strong>Compose one page for desktop, tablet, and phone. Hand off React source you can keep building on.</strong></p>
+  <p>An independent, local-first design workbench. Reuse the same components and motion without tying one device’s layout to another. No account required.</p>
+  <p><a href="#quick-start">Run locally</a> · <a href="#try-an-example">Try an example</a> · <a href="#exports-and-handoff">Explore the exports</a> · <a href="ARCHITECTURE.md#english">Architecture</a> · <a href="README.md">简体中文</a></p>
   <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status for main" /></a></p>
 </div>
+
+<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/component-gallery-overview.webp" width="900" alt="The actual workbench gallery showing Iridescence, Gradient Text, and Tilted Card with configuration and save controls" /></a></p>
+
+**9 [editable examples](src/tools/asset-wizard/exampleCatalog.js)** · **219 [public catalogue entries](src/tools/asset-wizard/registryLock.generated.js)** · **129 [local preview entry points](src/tools/asset-wizard/previewEntries.generated.js)**. A catalogue entry is not a promise of a live preview: entries without a local adapter show installation details and limitations instead.
 
 ## Quick start
 
@@ -18,13 +22,9 @@ npm ci
 npm run dev
 ```
 
-Open the **Local** URL printed in your terminal. It opens the Front-Series project dashboard (`我的项目`). No API keys, cloud services, or separate asset checkout are required. The workbench is a served React application; opening the repository's `index.html` as a file will not start it.
+Open the **Local** URL printed in your terminal. The project dashboard (`我的项目`) and example gallery (`装配示例`) confirm the React frontend is running. No API keys, cloud services, or separate asset checkout are required.
 
-For a **production build**, run `npm run build:workspace`, then `npm start` in the same directory. The default URL is `http://127.0.0.1:8787/asset-wizard`. Rebuild after source changes; `npm start` only serves the built files.
-
-<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/components-desktop.png" width="860" alt="Front-Series component gallery with live candidates, configurable props, and actions to save project assets" /></a></p>
-
-The pinned catalogue contains **219 public entries and 129 local preview entry points**. Only assets that pass local recipe validation are interactive in the workbench; other entries retain their installation details and limitations.
+For a **production build**, run `npm run build:workspace`, then `npm start` in the same directory. The default URL is `http://127.0.0.1:8787/asset-wizard`; rebuild after source changes. The workbench runs over HTTP. The exported `assembly.html`, described below, is the file you can open directly.
 
 ## Try an example
 
@@ -62,7 +62,7 @@ The exported app installs the selected upstream assets and runs without the work
 
 - **Loading**: the dashboard does not fetch the full editor. The candidate UI loads at the asset stage and the canvas at the layout stage. Exporting a JSON backup does not depend on either module.
 - **Build output**: the standalone build includes the workbench previews, covers, and sample images, not the companion tools site or full registry. The measured output is about 7.4 MB across all uncompressed files; this is not the initial page transfer size.
-- **Storage**: drafts use localStorage and IndexedDB. If both writes fail, keep the tab open and download the complete JSON; once the editor is loaded, this recovery path needs no network. A project can contain up to 50,000 history entries and import up to 12,000 component and motion assets combined.
+- **Draft recovery**: the fast snapshot and the project archive share a save revision. Either can reopen a project from the dashboard. When older copies disagree and cannot be ordered, you choose which copy to open. If both writes fail, keep the tab open and download the complete JSON with history; this works offline. Keep a separate backup before clearing browser data.
 - **Services**: accounts, SQLite sync, and read-only sharing are optional. SQLite defaults to `~/.front-series/workspace.sqlite`. Use `npm run start:lan` for a built workbench on a trusted LAN; plain HTTP is not suitable for sensitive data.
 
 | Check                                                                  | Command                                                                            |

@@ -2,8 +2,6 @@ import { initial, MAX_REPLAY_ENTRIES, replayJournal, restore, update } from './m
 import { newWorkspaceId, validWorkspaceId } from './workspaceIdentity.js';
 
 export { newWorkspaceId } from './workspaceIdentity.js';
-export const CURRENT_DRAFT_KEY = 'react-bits:asset-workbench:current';
-export const LEGACY_DRAFT_KEY = 'react-bits:asset-workbench:v1';
 
 export function createSession(raw, makeId = newWorkspaceId) {
   const empty = { state: initial(), journal: [], future: [], recovery: null, historyLimitReached: false };
@@ -29,7 +27,8 @@ export function reduceSession(session, action) {
         state: action.data.state,
         journal: action.data.journal,
         future: [],
-        recovery: null,
+        recovery: action.keepRecovery ? session.recovery : null,
+        ...(action.persistEmpty ? { persistEmpty: true } : {}),
         workspaceId: action.workspaceId || session.workspaceId,
         historyLimitReached: action.data.journal.length >= MAX_REPLAY_ENTRIES
       };

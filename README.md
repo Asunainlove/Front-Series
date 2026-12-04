@@ -1,11 +1,15 @@
 <div align="center">
   <img src="src/assets/front-series-mark.svg" width="64" height="64" alt="Front-Series 标志" />
   <h1>Front-Series</h1>
-  <p><strong>在浏览器里装配响应式页面，把结果交付为 React 项目。</strong></p>
-  <p>保存组件与动效，分别编排桌面、平板和手机布局。项目默认留在本机，无需账号。</p>
-  <p><a href="README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#导出与交接">导出与交接</a> · <a href="ARCHITECTURE.md#简体中文">架构</a></p>
+  <p><strong>为桌面、平板和手机装配同一个页面，交付可以继续开发的 React 源码。</strong></p>
+  <p>一个独立的本地优先设计工作台。组件和动效可以复用；每台设备的布局可以单独调整。无需账号。</p>
+  <p><a href="#快速开始">本地运行</a> · <a href="#从一个示例开始">试用示例</a> · <a href="#导出与交接">看交付物</a> · <a href="ARCHITECTURE.md#简体中文">架构</a> · <a href="README.en.md">English</a></p>
   <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支的持续集成状态" /></a></p>
 </div>
+
+<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/component-gallery-overview.webp" width="900" alt="实际工作台中的组件画廊：Iridescence、Gradient Text 和 Tilted Card，可展开配置并保存" /></a></p>
+
+**9 个[可编辑示例](src/tools/asset-wizard/exampleCatalog.js)** · **219 个[公开素材条目](src/tools/asset-wizard/registryLock.generated.js)** · **129 个[本地预览入口](src/tools/asset-wizard/previewEntries.generated.js)**。条目不等于可运行预览：没有本地适配的素材会显示安装来源和限制。
 
 ## 快速开始
 
@@ -18,13 +22,9 @@ npm ci
 npm run dev
 ```
 
-打开终端打印的 **Local** 地址。首页就是 Front-Series 的「我的项目」，不需要 API 密钥、云服务或额外的素材仓库。这里运行的是真实的 React 前端，不是双击仓库里的 `index.html`。
+打开终端打印的 **Local** 地址。看到「我的项目」和「装配示例」就表示 React 前端已正常渲染。不需要 API 密钥、云服务或额外克隆素材仓库。
 
-要运行**生产版**，在同一目录执行 `npm run build:workspace`，再运行 `npm start`。默认入口是 `http://127.0.0.1:8787/asset-wizard`。修改源码后需要重新构建；`npm start` 只提供已构建的文件。
-
-<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/components-desktop.png" width="860" alt="Front-Series 组件画廊：比较候选组件、配置属性并保存为项目资产" /></a></p>
-
-当前素材快照包含 **219 个公开条目、129 个本地预览入口**。只有通过本地配方校验的素材才能在工作台中交互；其余条目保留安装来源和限制说明。
+要运行**生产版**，在同一目录执行 `npm run build:workspace`，再运行 `npm start`。默认入口是 `http://127.0.0.1:8787/asset-wizard`，修改源码后需要重新构建。工作台通过 HTTP 运行；下文导出的 `assembly.html` 才是可以双击打开的文件。
 
 ## 从一个示例开始
 
@@ -62,7 +62,7 @@ npm run dev
 
 - **加载边界**：项目列表不加载完整编辑器。进入素材阶段才加载候选界面，进入布局阶段才加载画布；当前项目的 JSON 备份不依赖这些模块。
 - **构建边界**：独立构建只打包工作台使用的预览、封面和示例图，不复制配套工具站及完整 registry。本次构建目录合计约 7.4 MB（所有文件的未压缩体积，不是首屏流量）。
-- **数据边界**：浏览器使用 localStorage 和 IndexedDB 保存草稿。两者都写入失败时，请保持标签页打开并下载完整 JSON；编辑器打开后，这条备份路径不需要网络。项目历史上限为 50,000 条，导入的组件和动效合计上限为 12,000 项。
+- **草稿恢复**：快照与项目库共用保存版本。即使只有一侧写入成功，也能从「我的项目」重开；无法判断先后的旧草稿会让你选择副本。两侧都不可写时，请保持标签页打开，下载含历史的完整 JSON。这份备份可离线导出；清除浏览器数据前，请另存一份。
 - **服务边界**：账号、SQLite 同步与只读分享是可选功能。SQLite 默认位于 `~/.front-series/workspace.sqlite`。`npm run start:lan` 用于已构建工作台的可信局域网预览，普通 HTTP 不适合传递敏感内容。
 
 | 验证内容                                 | 命令                                                                                |

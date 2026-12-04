@@ -14,11 +14,15 @@ const hints = [
   '检查组件是否正常渲染，然后导出设计。'
 ];
 
-export function WorkspaceHeader({ state, status, onVisit, headerAction }) {
+export function WorkspaceHeader({ state, status, onVisit, headerAction, onHome }) {
   return (
     <>
       <header className="wb-nav">
-        <a className="wb-brand" href="/asset-wizard" aria-label="Front-Series 设计工作台主页">
+        <a className="wb-brand" href="/asset-wizard" aria-label="Front-Series 设计工作台主页" onClick={event => {
+          if (!onHome || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          void onHome();
+        }}>
           <img className="wb-brand-mark" src={brandMark} alt="" width="32" height="32" />
           <span className="wb-brand-copy">
             <b>Front-Series</b>

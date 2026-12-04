@@ -42,7 +42,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 - `WorkbenchEditor.jsx` loads on open/create, `Candidates.jsx` on entering the asset stages, and `studioExample.js` on opening an example. The editor keeps `projectManifest.js` and the download helper available offline; HTML/brief and ZIP generation load on demand.
 - The responsive `Canvas.jsx` is lazy-loaded at the layout stage; the development history panel is lazy-loaded in development. `AccountPanel.jsx` and the dashboard import/recovery dialog load on their respective user actions.
 - `model.js` defines the project schema and reducer; `assetDomain.js` owns local primitives, semantic roles, registry asset normalization, and compatibility checks. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
-- `useWorkbenchSession.js` persists the latest recoverable snapshot to browser localStorage and archives drafts in IndexedDB through `persistence.js` / `storage.js`. Account/cloud sync is a separate, explicit action; it is not the default draft store.
+- `useDraftAutosave.js` stamps each edit once for both stores. `draftSnapshots.js` keeps unconfirmed writes under per-project localStorage keys; only an acknowledged IndexedDB write may rotate the shared mirror. `draftShelf.js` merges the two sources without replaying the editor. Opening an already mirrored version does not write it again. Cloud sync is a separate, explicit action.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
 
 ### Rendering and asset trust boundary
@@ -111,7 +111,8 @@ flowchart LR
 - 打开或新建工作区时加载 `WorkbenchEditor.jsx`，进入素材阶段时加载 `Candidates.jsx`，打开示例时加载 `studioExample.js`。编辑器内置 `projectManifest.js` 和下载助手，离线仍可导出 JSON；HTML、实施说明和 ZIP 则按操作加载。
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
 - `model.js` 定义项目 schema 与 reducer；`assetDomain.js` 独立维护本地原语、语义角色、registry 素材归一化和兼容性校验。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
-- `useWorkbenchSession.js` 将最近可恢复的快照写入浏览器 localStorage，并通过 `persistence.js` / `storage.js` 将草稿归档到 IndexedDB。`documentCodec.js` 在历史较大时使用带 gzip、条目数和 CRC 校验的压缩封装；完整 journal 仍保留在内存中，因此撤销、重做和导出不会静默丢历史。解压后的 journal 最多 50,000 条、历史展开数据最多 64 MB；编辑达到 50,000 条时，session 会暂停新的可记录修改，撤销后再继续，保证当前快照始终可导出和恢复。账号/云端同步必须由用户显式操作，不是默认草稿存储方式。持久化失败时工作区保持可编辑，并提供 JSON/ZIP 备份入口。
+- `useDraftAutosave.js` 为两份草稿赋予同一保存版本。`draftSnapshots.js` 按项目保留 localStorage 快照，只有 IndexedDB 确认归档后才轮换共享镜像。`draftShelf.js` 合并列表，不重放编辑历史；打开两份一致的草稿不会重新写盘。云端同步仍需显式操作。
+- `documentCodec.js` 为大历史使用带条目数和 CRC 校验的 gzip 封装。上限为 50,000 次操作、64 MB 展开历史；达到条数上限后可撤销再继续。两侧都写入失败时，编辑器保留内存中的历史，提供 JSON 和 ZIP 备份。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界

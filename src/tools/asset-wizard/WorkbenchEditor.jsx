@@ -6,7 +6,6 @@ import { WorkspaceHeader, StageHeading } from './WorkspaceHeader.jsx';
 import ProjectSetup from './ProjectSetup.jsx';
 import DraftRecovery from './DraftRecovery.jsx';
 import AccountTrigger from './account/AccountTrigger.jsx';
-import { newWorkspaceId } from './workbenchSession.js';
 import { manifest } from './projectManifest.js';
 import { download } from './download.js';
 
@@ -121,10 +120,10 @@ function DeliveryActions({ state, journal }) {
 }
 
 /** The registry-backed editor is loaded only after a user opens or creates a workspace. */
-export default function WorkbenchEditor({ request, onFailure }) {
-  const session = useWorkbenchSession();
-  const { state, send, workspaceId, journal, document: currentDocument } = session;
+export default function WorkbenchEditor({ request, onFailure, onHome }) {
   const [ready, setReady] = useState(false);
+  const session = useWorkbenchSession(ready);
+  const { state, send, workspaceId, journal, document: currentDocument } = session;
   const { type, id, data, workspaceId: requestedWorkspaceId, key: requestKey, notice } = request;
   const stageTitle = useRef(null);
   const lifecycle = useRef({ session, send, onFailure });
@@ -136,14 +135,14 @@ export default function WorkbenchEditor({ request, onFailure }) {
       try {
         const current = lifecycle.current;
         if (type === 'new') {
-          current.session.createWorkspace();
+          await current.session.createWorkspace();
         } else if (type === 'draft') {
           await current.session.openDraft(id);
         } else if (type === 'example') {
           const { createStudioExampleById } = await import('./studioExample.js');
-          current.send({ type: 'replace', data: createStudioExampleById(id), workspaceId: newWorkspaceId() });
+          if (active) await current.session.replaceWorkspace(createStudioExampleById(id));
         } else if (type === 'cloud' || type === 'imported') {
-          current.send({ type: 'replace', data, workspaceId: requestedWorkspaceId });
+          await current.session.replaceWorkspace(data, requestedWorkspaceId);
         } else {
           throw Error('无法识别的工作区打开方式。');
         }
@@ -203,11 +202,12 @@ export default function WorkbenchEditor({ request, onFailure }) {
       <WorkspaceHeader
         state={state}
         status={session.status}
+        onHome={async () => { if (await session.canLeave()) onHome(); }}
         onVisit={stage => send({ type: 'visit', stage })}
         headerAction={
           <AccountTrigger
             currentProject={accountProject}
-            onOpenProject={project => send({ type: 'replace', data: project.restored, workspaceId: project.id })}
+            onOpenProject={project => session.replaceWorkspace(project.restored, project.id)}
           />
         }
       />

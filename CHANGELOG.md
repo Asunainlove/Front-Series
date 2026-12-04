@@ -21,6 +21,8 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- Reopening a draft reconciles localStorage and IndexedDB by save revision, including after an undo. A project with only a local snapshot remains on the dashboard. Navigation waits for pending saves; when neither store accepts an edit, the complete offline JSON backup remains available. Reopening an unchanged, mirrored draft no longer writes either store.
+
 - `npm run dev` now opens the standalone Front-Series dashboard. The dedicated production build ships only workbench media, not the full catalogue, tools, or public registry.
 - Static HTML and the implementation brief now agree with the canvas when a component or motion layer cannot preview. Both manual and emergency JSON backups work offline once the editor is loaded.
 

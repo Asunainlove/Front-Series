@@ -1,45 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listDrafts, markDraftDeleted } from './storage.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readShelf, setShelfDeleted } from './draftShelf.js';
 
 export default function useDashboardSession() {
   const [drafts, setDrafts] = useState([]);
   const [status, setStatus] = useState('本地工作区');
+  const latest = useRef(null);
 
   const refreshDrafts = useCallback(async () => {
-    try {
-      const items = await listDrafts();
+    const request = Symbol();
+    latest.current = request;
+    const { items, available } = await readShelf();
+    if (request === latest.current) {
       setDrafts(items);
-      setStatus('本地工作区');
-      return items;
-    } catch {
-      setStatus('本地草稿暂不可用');
-      return [];
+      setStatus(available ? '本地工作区' : '项目库暂不可用，仅显示本机快照');
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    listDrafts().then(
-      items => {
-        if (active) {
-          setDrafts(items);
-          setStatus('本地工作区');
-        }
-      },
-      () => {
-        if (active) setStatus('本地草稿暂不可用');
-      }
-    );
+    void refreshDrafts();
     return () => {
-      active = false;
+      latest.current = null;
     };
-  }, []);
-
-  const setDraftDeleted = useCallback(async (id, deletedAt = Date.now()) => {
-    const changed = await markDraftDeleted(id, deletedAt);
-    if (!changed) throw Error('草稿已不存在，请刷新项目列表。');
-    await refreshDrafts();
   }, [refreshDrafts]);
+
+  const setDraftDeleted = useCallback(
+    async (id, deletedAt = Date.now()) => {
+      await setShelfDeleted(id, deletedAt);
+      await refreshDrafts();
+    },
+    [refreshDrafts]
+  );
 
   return { drafts, status, refreshDrafts, setDraftDeleted };
 }

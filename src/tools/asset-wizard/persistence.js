@@ -13,7 +13,7 @@ export function createSerialQueue() {
   };
 }
 
-export function createDraftWriter(writeCurrent, writeDraft) {
+export function createDraftWriter(writeCurrent, writeDraft, confirmCurrent) {
   const queue = createSerialQueue();
   let saveVersion = 0;
   const preparations = new Set();
@@ -24,12 +24,17 @@ export function createDraftWriter(writeCurrent, writeDraft) {
     // Reload uses localStorage; a slow IndexedDB transaction must not delay the current draft.
     let current = false;
     try {
-      writeCurrent(prepared.serialized);
+      writeCurrent(prepared.serialized, draft.workspaceId);
       current = true;
     } catch {}
     const archived = queue.enqueue(async () => {
       if (skipStale && version !== saveVersion) return null;
-      return writeDraft(draft.workspaceId, prepared.document);
+      const entry = await writeDraft(draft.workspaceId, prepared.document);
+      if (current && entry && confirmCurrent) {
+        // Cache housekeeping must not turn a committed archive into a failed save.
+        try { confirmCurrent(prepared.serialized, draft.workspaceId); } catch {}
+      }
+      return entry;
     });
     return { current, archived, stale: false };
   }

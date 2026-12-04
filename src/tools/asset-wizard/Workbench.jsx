@@ -48,7 +48,10 @@ export default function Workbench() {
   if (request) {
     return (
       <Suspense fallback={<p className="wb-loading" role="status">正在打开工作区…</p>}>
-        <WorkbenchEditor request={request} onFailure={error => {
+        <WorkbenchEditor request={request} onHome={() => {
+          setRequest(null);
+          void dashboard.refreshDrafts();
+        }} onFailure={error => {
           setRequest(null);
           setError(error?.message || '工作区加载失败，请稍后重试。');
         }} />

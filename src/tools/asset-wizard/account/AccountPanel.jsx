@@ -18,7 +18,7 @@ import {
 import { restore } from '../model.js';
 import BitsSearchField from '../BitsSearchField.jsx';
 import { readDraft } from '../storage.js';
-import { CURRENT_DRAFT_KEY, LEGACY_DRAFT_KEY } from '../workbenchSession.js';
+import { localSnapshot } from '../draftSnapshots.js';
 import {
   authenticate,
   createProjectShare,
@@ -75,9 +75,7 @@ function formatExpiry(value) {
 async function replacementWarning(project, prepared, current) {
   try {
     const archive = await readDraft(project.id);
-    const raw = localStorage.getItem(CURRENT_DRAFT_KEY) ?? localStorage.getItem(LEGACY_DRAFT_KEY);
-    const latest = raw && JSON.parse(raw);
-    const drafts = [archive, latest?.workspaceId === project.id ? latest : null];
+    const drafts = [archive, localSnapshot(project.id)];
     const differentDraft = drafts.some(draft => {
       if (!draft) return false;
       const local = restore(JSON.stringify(draft));

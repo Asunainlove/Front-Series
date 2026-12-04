@@ -1,4 +1,5 @@
 import { MAX_DOCUMENT_JSON_BYTES, utf8ByteLength } from './documentCodec.js';
+import { snapshotVersion } from './draftSnapshots.js';
 
 const DB = 'react-bits-design-workbench';
 let opening;
@@ -48,16 +49,17 @@ function transactionResult(transaction, request) {
 }
 
 export function summarizeDraft(id, value = {}) {
-  const start = Array.isArray(value.journal) ? value.journal.find(action => action?.type === 'start') : null;
-  const projectType =
-    [value.projectType, start?.projectType].find(item => typeof item === 'string' && item.trim()) || '';
+  const explicitType = typeof value.projectType === 'string' && value.projectType.trim();
+  const start = !explicitType && Array.isArray(value.journal) ? value.journal.find(action => action?.type === 'start') : null;
+  const projectType = explicitType || (typeof start?.projectType === 'string' ? start.projectType : '');
   return {
     id,
     name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : '未命名项目',
     projectType: projectType.trim().slice(0, 120),
     schemaVersion: Number.isInteger(value.schemaVersion) && value.schemaVersion >= 1 ? value.schemaVersion : 1,
     stage: Number.isInteger(value.stage) && value.stage >= 0 ? value.stage : 0,
-    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : 0,
+    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : snapshotVersion(value),
+    ...(snapshotVersion(value) ? { snapshotVersion: value.snapshotVersion } : {}),
     deletedAt: Number.isFinite(value.deletedAt) && value.deletedAt > 0 ? value.deletedAt : null
   };
 }
@@ -79,14 +81,14 @@ export async function putDraft(id, value) {
   return summary;
 }
 
-export async function markDraftDeleted(id, deletedAt = Date.now()) {
+export async function markDraftDeleted(id, deletedAt = Date.now(), fallback = null) {
   const db = await database();
   const transaction = db.transaction('drafts', 'readwrite');
   const store = transaction.objectStore('drafts');
   const request = store.get(id);
   let found = false;
   request.onsuccess = () => {
-    const previous = request.result;
+    const previous = request.result ?? fallback;
     if (!previous) return;
     found = true;
     store.put({ ...previous, deletedAt: Number.isFinite(deletedAt) && deletedAt > 0 ? deletedAt : null }, id);

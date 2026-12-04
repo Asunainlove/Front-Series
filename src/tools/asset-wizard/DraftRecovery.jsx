@@ -50,8 +50,6 @@ export default function DraftRecovery({
   const recovery = session?.recovery ?? null;
   const workspaceId = session?.workspaceId;
   const drafts = session?.drafts ?? [];
-  const readSavedDraft = session?.readSavedDraft;
-  const send = session?.send;
   const [archives, setArchives] = useState([]);
   const [archiveError, setArchiveError] = useState('');
   const [proposed, setProposed] = useState(null);
@@ -103,14 +101,14 @@ export default function DraftRecovery({
     }
   }
 
-  function replace(data, id = newWorkspaceId()) {
-    send?.({ type: 'replace', data, workspaceId: id });
+  async function replace(data, id = newWorkspaceId(), options) {
+    if (session) await session.replaceWorkspace(data, id, options);
     setProposed(null);
     return id;
   }
 
-  function openImported(data, notice) {
-    const id = replace(data);
+  async function openImported(data, notice, options) {
+    const id = await replace(data, undefined, options);
     setMessage(notice);
     onImported?.(notice, id, data);
   }
@@ -136,7 +134,7 @@ export default function DraftRecovery({
       );
       const diff = compareProject(document);
       if (diff.length) return propose(document, diff);
-      openImported(restoreImported(document), '已作为独立草稿导入');
+      await openImported(restoreImported(document), '已作为独立草稿导入');
     });
   }
 
@@ -146,7 +144,7 @@ export default function DraftRecovery({
       await putArchive('archive-' + uuid(), proposed.document);
       setArchives(await listArchives());
       if (migrated) {
-        openImported(migrated, '已归档原始 JSON，并创建使用当前 registry revision 的独立迁移副本。');
+        await openImported(migrated, '已归档原始 JSON，并创建使用当前 registry revision 的独立迁移副本。', { releaseRecovery: true });
       } else {
         setProposed(null);
         setMessage('原始版本已按只读 JSON 归档；当前可编辑草稿未被覆盖。');
@@ -260,7 +258,7 @@ export default function DraftRecovery({
             type="button"
             disabled={busy}
             onClick={() => {
-              if (window.confirm('放弃无法读取的原草稿，改为保存当前工作？')) replace({ state, journal }, workspaceId);
+              if (window.confirm('放弃无法读取的原草稿，改为保存当前工作？')) void run(() => replace({ state, journal }, workspaceId, { releaseRecovery: true }));
             }}
           >
             启用新草稿
@@ -353,10 +351,10 @@ export default function DraftRecovery({
             type="button"
             className="wb-with-icon"
             disabled={busy || needsRecovery}
-            onClick={() => {
-              replace({ state: initial(), journal: [] });
+            onClick={() => void run(async () => {
+              await replace({ state: initial(), journal: [] });
               setMessage('已创建空白草稿');
-            }}
+            })}
           >
             <FolderPlus size={16} aria-hidden="true" /> 新建项目
           </button>
@@ -368,7 +366,7 @@ export default function DraftRecovery({
               onChange={event => {
                 const id = event.target.value;
                 void run(async () => {
-                  replace(restore(JSON.stringify(await readSavedDraft(id))), id);
+                  await session.openDraft(id);
                   setMessage('已打开草稿');
                 });
               }}

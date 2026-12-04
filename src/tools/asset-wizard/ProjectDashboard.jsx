@@ -283,7 +283,7 @@ export default function ProjectDashboard({
         </a>
         <div className="wb-dashboard-nav-actions">
           <span className="wb-local-status" role="status">
-            <i /> {status === '已保存到此浏览器' ? '已保存到此浏览器' : '本地工作区'}
+            <i /> {status || '本地工作区'}
           </span>
           {headerAction}
         </div>

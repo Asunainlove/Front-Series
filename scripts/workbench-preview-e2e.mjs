@@ -7,6 +7,7 @@ import process from 'node:process';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { verifyProjectShelf } from './workbench-shelf-layout.mjs';
+import { verifyDraftReopen, verifyLegacyChoice, verifyLocalOnlyReopen, verifyPendingNavigation, verifyReadOnlyReopen, verifySnapshotOnlyShelf, verifyUndoToEmpty } from './workbench-draft-e2e.mjs';
 import { previewEntries } from '../src/tools/asset-wizard/previewEntries.generated.js';
 import { exportPackage } from '../src/tools/asset-wizard/archive.js';
 import { restore } from '../src/tools/asset-wizard/model.js';
@@ -109,6 +110,10 @@ async function verifyOfflineBackup(page) {
   await enterGallery(page);
   const backup = page.getByRole('alert').filter({ hasText: '当前更改尚未保存' });
   await backup.waitFor();
+  const home = page.getByRole('link', { name: 'Front-Series 设计工作台主页', exact: true });
+  const cancelled = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
+  await Promise.all([cancelled, home.click()]);
+  assert.ok(await backup.isVisible(), 'cancelling navigation keeps the complete backup available');
   await page.context().setOffline(true);
   const saved = await downloadAndRestore(
     page,
@@ -562,6 +567,11 @@ try {
     headless: true,
     ...(process.env.WORKBENCH_CHROME ? { executablePath: process.env.WORKBENCH_CHROME } : {})
   });
+  for (const check of [verifyDraftReopen, verifyUndoToEmpty, verifyLocalOnlyReopen, verifySnapshotOnlyShelf, verifyPendingNavigation, verifyLegacyChoice, verifyReadOnlyReopen]) {
+    const draftPage = await freshPage();
+    await check(draftPage);
+    await draftPage.context().close();
+  }
   const backupPage = await freshPage();
   await verifyOfflineBackup(backupPage);
   await backupPage.context().close();
