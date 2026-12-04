@@ -4,7 +4,7 @@ import { compatible, LOCAL, normalizeAssetRecord, ROLES } from './assetDomain.js
 import { DEVICES } from './deviceFrames.js';
 import { assetById, latestPlanFor, pageById, slotById } from './selectors.js';
 import { uuid } from './uuid.js';
-import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES, MAX_REPLAY_ENTRIES, utf8ByteLength } from './documentCodec.js';
+import { MAX_REPLAY_ENTRIES, readJournalDocument } from './documentCodec.js';
 
 export const VERSION = 2;
 export const MAX_JOURNAL_ENTRIES = MAX_REPLAY_ENTRIES;
@@ -396,8 +396,7 @@ export function update(s, a, options = {}) {
 }
 // 从命令重新生成状态，而非信任持久化数据中的许可、props 或可执行实现。
 export function restore(raw, { enforceLibraryLimit = false } = {}) {
-  if (typeof raw !== 'string' || utf8ByteLength(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('项目文件过大');
-  const data = expandJournalDocument(JSON.parse(raw));
+  const data = readJournalDocument(raw);
   const componentLibrary = data?.componentLibrary ?? [];
   const animationLibrary = data?.animationLibrary ?? [];
   if (

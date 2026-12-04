@@ -1,13 +1,13 @@
 <div align="center">
   <img src="src/assets/front-series-mark.svg" width="64" height="64" alt="Front-Series mark" />
   <h1>Front-Series</h1>
-  <p><strong>Compose one page for desktop, tablet, and phone. Hand off React source you can keep building on.</strong></p>
-  <p>An independent, local-first design workbench. Reuse the same components and motion without tying one device’s layout to another. No account required.</p>
+  <p><strong>Compose responsive pages in the browser. Hand off a React project that runs on its own.</strong></p>
+  <p>Front-Series is a local-first design workbench. Desktop, tablet, and phone share components and motion, but keep separate layouts. Edit and export without an account.</p>
   <p><a href="#quick-start">Run locally</a> · <a href="#try-an-example">Try an example</a> · <a href="#exports-and-handoff">Explore the exports</a> · <a href="ARCHITECTURE.md#english">Architecture</a> · <a href="README.md">简体中文</a></p>
   <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status for main" /></a></p>
 </div>
 
-<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/component-gallery-overview.webp" width="900" alt="The actual workbench gallery showing Iridescence, Gradient Text, and Tilted Card with configuration and save controls" /></a></p>
+<p align="center"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/front-series-workbench.webp" width="900" alt="The Front-Series example gallery with an interaction console, a storefront, and a reading list that open as editable projects" /></a></p>
 
 **9 [editable examples](src/tools/asset-wizard/exampleCatalog.js)** · **219 [public catalogue entries](src/tools/asset-wizard/registryLock.generated.js)** · **129 [local preview entry points](src/tools/asset-wizard/previewEntries.generated.js)**. A catalogue entry is not a promise of a live preview: entries without a local adapter show installation details and limitations instead.
 
@@ -28,7 +28,9 @@ For a **production build**, run `npm run build:workspace`, then `npm start` in t
 
 ## Try an example
 
-From the dashboard, open **序列 · 交互控制台** (Interaction Console). Switch to **触控偏好** (Touch Preferences) and try the switches. In the layout stage, move one slot on the phone canvas, then switch back to desktop. The component binding is shared, but its position is not. All nine built-in examples are editable projects.
+1. From the dashboard, open **序列 · 交互控制台** (Interaction Console). You get your own draft; the built-in example stays unchanged.
+2. Switch to **触控偏好** (Touch Preferences) and try the switches. In the layout stage, move one slot on the phone canvas, then switch back to desktop. The component binding is shared, but its position is not.
+3. Return to the final stage and export the static HTML. Open it outside the workbench. For the interactive version, export the ZIP and run the React app inside.
 
 | What you do                                             | What the project keeps                                                                                                                  |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +39,7 @@ From the dashboard, open **序列 · 交互控制台** (Interaction Console). Sw
 | Bind one component and ordered motion layers to a slot  | Named plans. The canvas checks only the most recently saved plan: if any layer cannot preview, it explains why instead of falling back. |
 | Close, reopen, or hand off a project                    | A replayable edit history. Undo, recovery, and export work without an account.                                                          |
 
-[Assembled example](docs/workbench-gallery/controls-preferences-desktop.png) · [Phone canvas](docs/workbench-gallery/project-canvas-phone.png) · [Example projects](docs/workbench-gallery/examples-nine-desktop.png) · [Read-only mobile preview](docs/workbench-gallery/shared-preview-phone.png)
+[Component gallery](docs/workbench-gallery/component-gallery-overview.webp) · [Desktop assembly](docs/workbench-gallery/controls-preferences-desktop.png) · [Phone canvas](docs/workbench-gallery/project-canvas-phone.png) · [Read-only mobile preview](docs/workbench-gallery/shared-preview-phone.png)
 
 ## Exports and handoff
 

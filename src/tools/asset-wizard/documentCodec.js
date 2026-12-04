@@ -81,22 +81,19 @@ function gunzipBounded(compressed, maxBytes) {
 }
 
 function decodeBase64(value) {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length % 4 !== 0 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)
-  ) {
+  if (typeof value !== 'string' || value.length === 0 || value.length % 4 !== 0) {
     throw invalidArchive();
   }
   const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  const end = value.length - padding;
+  const digit = index => lookup[value.charCodeAt(index)] ?? -1;
   const bytes = new Uint8Array((value.length / 4) * 3 - padding);
   let offset = 0;
   for (let index = 0; index < value.length; index += 4) {
-    const a = lookup[value.charCodeAt(index)];
-    const b = lookup[value.charCodeAt(index + 1)];
-    const c = value[index + 2] === '=' ? 0 : lookup[value.charCodeAt(index + 2)];
-    const d = value[index + 3] === '=' ? 0 : lookup[value.charCodeAt(index + 3)];
+    const a = digit(index);
+    const b = digit(index + 1);
+    const c = index + 2 < end ? digit(index + 2) : 0;
+    const d = index + 3 < end ? digit(index + 3) : 0;
     if (a < 0 || b < 0 || c < 0 || d < 0) throw invalidArchive();
     if (offset < bytes.length) bytes[offset++] = (a << 2) | (b >> 4);
     if (offset < bytes.length) bytes[offset++] = ((b & 15) << 4) | (c >> 2);
@@ -146,33 +143,52 @@ export function expandJournalDocument(document) {
   }
 }
 
+const fileTooLarge = () => Error('项目文件超过安全上限，当前草稿未覆盖。');
+const historyTooLarge = () => Error('项目历史超过安全上限，当前草稿未覆盖。');
+const wireSize = raw => (raw.length > MAX_DOCUMENT_JSON_BYTES ? Infinity : utf8ByteLength(raw));
+
+export function readJournalDocument(raw) {
+  if (typeof raw !== 'string' || wireSize(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('项目文件过大');
+  return expandJournalDocument(JSON.parse(raw));
+}
+
 function prepareJournalInput(document, { byCount = true } = {}) {
   if (!document || typeof document !== 'object' || Array.isArray(document)) throw Error('无法识别项目格式');
   const packedInput = Object.hasOwn(document, 'journalArchive');
-  const source = packedInput ? expandJournalDocument(document) : document;
-  if (!Array.isArray(source.journal) || source.journal.length > MAX_REPLAY_ENTRIES) {
-    throw Error('项目历史超过安全上限，当前草稿未覆盖。');
+  if (!packedInput && (!Array.isArray(document.journal) || document.journal.length > MAX_REPLAY_ENTRIES)) {
+    throw historyTooLarge();
   }
-  const raw = JSON.stringify(packedInput ? document : source);
-  const rawBytes = typeof raw === 'string' ? utf8ByteLength(raw) : 0;
-  if (typeof raw !== 'string' || rawBytes > MAX_DOCUMENT_JSON_BYTES) {
-    throw Error('项目文件超过安全上限，当前草稿未覆盖。');
+  const raw = JSON.stringify(document);
+  if (typeof raw !== 'string') throw fileTooLarge();
+  const rawBytes = wireSize(raw);
+  if (packedInput) {
+    if (rawBytes > MAX_DOCUMENT_JSON_BYTES) throw fileTooLarge();
+    expandJournalDocument(document);
+    return { document, raw, rawBytes, journalBytes: null };
   }
-  if (
-    packedInput ||
-    ((!byCount || source.journal.length <= MAX_PLAIN_JOURNAL_ENTRIES) && rawBytes < PACK_DOCUMENT_AT_BYTES)
-  ) {
-    return { document: packedInput ? document : source, raw, rawBytes, journalBytes: null };
+  if ((!byCount || document.journal.length <= MAX_PLAIN_JOURNAL_ENTRIES) && rawBytes < PACK_DOCUMENT_AT_BYTES) {
+    return { document, raw, rawBytes, journalBytes: null };
   }
 
-  const journalBytes = strToU8(JSON.stringify(source.journal));
-  if (journalBytes.length > MAX_EXPANDED_DOCUMENT_BYTES) {
-    throw Error('项目历史超过安全上限，当前草稿未覆盖。');
-  }
-  return { document: source, raw, rawBytes, journalBytes };
+  // Only the journal can shrink. Do not retain an oversized plain document as a fallback.
+  if (
+    rawBytes > MAX_DOCUMENT_JSON_BYTES &&
+    wireSize(JSON.stringify({ ...document, journal: [] })) > MAX_DOCUMENT_JSON_BYTES
+  )
+    throw fileTooLarge();
+  const journalJson = JSON.stringify(document.journal);
+  if (journalJson.length > MAX_EXPANDED_DOCUMENT_BYTES) throw historyTooLarge();
+  const journalBytes = strToU8(journalJson);
+  if (journalBytes.length > MAX_EXPANDED_DOCUMENT_BYTES) throw historyTooLarge();
+  return { document, raw: rawBytes <= MAX_DOCUMENT_JSON_BYTES ? raw : null, rawBytes, journalBytes };
 }
 
 function choosePackedDocument({ document, raw, rawBytes }, compressed) {
+  const plain = () => {
+    if (raw === null) throw fileTooLarge();
+    return { document, serialized: raw };
+  };
+  if (4 * Math.ceil(compressed.length / 3) > MAX_DOCUMENT_JSON_BYTES) return plain();
   const packed = {
     ...document,
     journalArchive: {
@@ -183,9 +199,10 @@ function choosePackedDocument({ document, raw, rawBytes }, compressed) {
   };
   delete packed.journal;
   const packedJson = JSON.stringify(packed);
-  return utf8ByteLength(packedJson) < rawBytes
+  const packedBytes = wireSize(packedJson);
+  return packedBytes <= MAX_DOCUMENT_JSON_BYTES && packedBytes < rawBytes
     ? { document: packed, serialized: packedJson }
-    : { document, serialized: raw };
+    : plain();
 }
 
 export function packJournalDocument(document, options) {

@@ -4,6 +4,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { initial, MAX_LIBRARY_ASSETS, restore } from './model.js';
 import { exportPackage, PACKAGE_LIMIT, readPackage, readPackageDocument } from './archive.js';
 import { manifest } from './projectManifest.js';
+import { MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 
 function crc32(bytes) {
   let crc = 0xffffffff;
@@ -133,6 +134,12 @@ test('ZIP import rejects a journal-only document that exceeds the combined asset
   const bytes = zipSync({ 'project.json': strToU8(JSON.stringify({ schemaVersion: 2, journal })) }, { level: 0 });
 
   await assert.rejects(readPackage(bytes), /素材库超过 12,000 项导入上限/);
+});
+
+test('ZIP enforces the project JSON byte limit before parsing, including whitespace', async () => {
+  const oversized = document.padEnd(MAX_DOCUMENT_JSON_BYTES + 1, ' ');
+  const archive = zipSync({ 'project.json': strToU8(oversized) }, { level: 1 });
+  await assert.rejects(readPackageDocument(archive), /项目 JSON 超过安全上限/);
 });
 
 test('损坏 project CRC 被拒绝；允许路径中的导入脚本从不执行', async () => {

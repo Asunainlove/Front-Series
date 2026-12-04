@@ -1,7 +1,7 @@
 import { getAdapter, getReference, normalizeAdapterProps, normalizeRegistryProps } from './catalog.js';
 import { sourceRecord, sourceSnapshotFor } from './sources.js';
-import { restore, VERSION, LOCAL, MAX_REPLAY_ENTRIES, MAX_LIBRARY_ASSETS } from './model.js';
-import { expandJournalDocument } from './documentCodec.js';
+import { replayJournal, VERSION, LOCAL, MAX_REPLAY_ENTRIES, MAX_LIBRARY_ASSETS } from './model.js';
+import { prepareJournalDocument, readJournalDocument } from './documentCodec.js';
 const MAX_COMPARE_DEPTH = 12;
 const MAX_COMPARE_NODES = 2000;
 const MAX_DIFF_ENTRIES = 2000;
@@ -176,7 +176,7 @@ export function compareProject(doc) {
   return changes;
 }
 export function migrateDocument(doc) {
-  doc = expandJournalDocument(doc);
+  doc = readJournalDocument(JSON.stringify(doc));
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.journal) || doc.journal.length > MAX_REPLAY_ENTRIES) {
     throw Error('无法迁移无效或过大的项目记录');
   }
@@ -199,5 +199,7 @@ export function migrateDocument(doc) {
     if (a.type === 'saveReferenceAsset') a.roles = a.roles || [];
     return a;
   });
-  return restore(JSON.stringify({ schemaVersion: VERSION, journal }), { enforceLibraryLimit: true });
+  // Migration adds registry snapshots. Ensure the new history can still be saved before adopting it.
+  prepareJournalDocument({ schemaVersion: VERSION, journal });
+  return { state: replayJournal(journal, VERSION, { maxLibraryAssets: MAX_LIBRARY_ASSETS }), journal };
 }

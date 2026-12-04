@@ -41,6 +41,13 @@ test('compressed journals reject conflicting, malformed, and inflated-count meta
     () => expandJournalDocument({ ...packed, journalArchive: { ...packed.journalArchive, data: 'not-gzip' } }),
     /压缩包无效/
   );
+  for (const prefix of ['中', '=', 'A=AA']) {
+    const data = prefix + packed.journalArchive.data.slice(prefix.length);
+    assert.throws(
+      () => expandJournalDocument({ ...packed, journalArchive: { ...packed.journalArchive, data } }),
+      /压缩包无效/
+    );
+  }
   const corrupted = Buffer.from(packed.journalArchive.data, 'base64');
   corrupted[corrupted.length - 8] ^= 1;
   assert.throws(

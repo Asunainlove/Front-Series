@@ -16,6 +16,8 @@ import {
   X
 } from 'lucide-react';
 import { restore } from '../model.js';
+import { expandJournalDocument } from '../documentCodec.js';
+import { prepareCloudProject, prepareEditorProject } from './project.js';
 import BitsSearchField from '../BitsSearchField.jsx';
 import { readDraft } from '../storage.js';
 import { localSnapshot } from '../draftSnapshots.js';
@@ -38,31 +40,6 @@ import {
 import './account.css';
 
 const stageNames = ['项目设置', '组件资产', '动效资产', '页面布局', '装配与交付'];
-
-function prepareProject(project) {
-  if (!project || typeof project.id !== 'string' || !project.id.trim()) throw new Error('当前项目缺少有效 ID。');
-  if (!project.document || typeof project.document !== 'object' || Array.isArray(project.document)) {
-    throw new Error('项目文档格式无效，无法保存到云端。');
-  }
-  const name = typeof project.name === 'string' ? project.name.trim() : '';
-  if (!name || name.length > 120) throw new Error('请先设置项目名称（不超过 120 个字符）。');
-  if (!Number.isInteger(project.stage) || project.stage < 0 || project.stage > 4) {
-    throw new Error('当前项目阶段无效，无法保存。');
-  }
-
-  let restored;
-  try {
-    restored = restore(JSON.stringify(project.document));
-  } catch (error) {
-    throw new Error(`项目记录校验失败：${error.message || '无法恢复项目文档'}`);
-  }
-  if (restored.state.project.name !== name || restored.state.stage !== project.stage) {
-    throw new Error('项目摘要与可恢复的设计记录不一致。请刷新工作区后再保存。');
-  }
-  const document = { ...project.document, journal: restored.journal, name, stage: project.stage };
-  delete document.journalArchive;
-  return { document, restored };
-}
 
 function formatExpiry(value) {
   const time = Date.parse(value || '');
@@ -87,7 +64,7 @@ async function replacementWarning(project, prepared, current) {
     const editing = current.current;
     if (
       !differentDraft &&
-      (editing?.id !== project.id || equalJson(prepareProject(editing).document, prepared.document))
+      (editing?.id !== project.id || equalJson(prepareEditorProject(editing).document, prepared.document))
     )
       return '';
     return '本机的同 ID 草稿与云端内容不同，打开将替换本地草稿。';
@@ -96,7 +73,7 @@ async function replacementWarning(project, prepared, current) {
   }
 }
 
-function AccountContents({ session, currentProject, onOpenProject }) {
+function AccountContents({ session, currentProject, onOpenProject, open }) {
   const { user, signal } = session;
   const [book] = useState(() => user && createRevisionBook(user.id));
   const [authMode, setAuthMode] = useState('login');
@@ -124,21 +101,21 @@ function AccountContents({ session, currentProject, onOpenProject }) {
   const currentId = currentProject?.id || '';
   const currentPrepared = useMemo(() => {
     try {
-      return currentProject ? prepareProject(currentProject) : null;
+      return open && user && currentProject ? prepareEditorProject(currentProject) : null;
     } catch {
       return null;
     }
-  }, [currentProject]);
+  }, [currentProject, open, user]);
   const currentIsShareable = Boolean(currentProject?.stage === 4 && currentPrepared?.restored.state.pages.length);
   const remote = projects.find(item => item.id === currentId);
   const baseRevision = currentId && book ? book.get(currentId) : null;
   const currentConflicted =
     conflictedIds.has(currentId) || (baseRevision !== null && remote && remote.revision !== baseRevision);
-  const currentIsSaved =
-    !currentConflicted &&
-    currentPrepared &&
-    lastSynced?.id === currentId &&
-    equalJson(lastSynced.document, currentPrepared.document);
+  const currentIsSaved = useMemo(
+    () => !currentConflicted && currentPrepared && lastSynced?.id === currentId &&
+      equalJson(lastSynced.document, currentPrepared.document),
+    [currentConflicted, currentPrepared, lastSynced, currentId]
+  );
   const filteredProjects = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     return projects.filter(project => !normalized || project.name.toLocaleLowerCase().includes(normalized));
@@ -208,10 +185,10 @@ function AccountContents({ session, currentProject, onOpenProject }) {
     });
   }
 
-  function acknowledge(record) {
+  function acknowledge(record, document) {
     signal.throwIfAborted();
     book.acknowledge(record.id, record.revision);
-    setLastSynced(record);
+    setLastSynced({ id: record.id, document });
     setConflictedIds(ids => {
       const next = new Set(ids);
       next.delete(record.id);
@@ -221,15 +198,16 @@ function AccountContents({ session, currentProject, onOpenProject }) {
     ++listSequence.current;
     setProjectsLoading(false);
     setProjectsError('');
-    setProjects(items => [record, ...items.filter(item => item.id !== record.id)]);
+    const { id, name, stage, revision, updatedAt } = record;
+    setProjects(items => [{ id, name, stage, revision, updatedAt }, ...items.filter(item => item.id !== id)]);
   }
 
   async function persistCurrent() {
     const { id } = currentProject;
-    const { document } = prepareProject(currentProject);
+    const { document } = currentPrepared || prepareEditorProject(currentProject);
     try {
       const saved = await syncProjectDocument(id, document, book.get(id), signal);
-      acknowledge(saved);
+      acknowledge(saved, expandJournalDocument(saved.document));
       return saved;
     } catch (error) {
       if (!signal.aborted && error.status === 409) {
@@ -252,7 +230,7 @@ function AccountContents({ session, currentProject, onOpenProject }) {
     return runAction(`open:${item.id}`, async () => {
       const project = await getProject(item.id, signal);
       signal.throwIfAborted();
-      const prepared = prepareProject(project);
+      const prepared = prepareCloudProject(project);
       const warning = await replacementWarning(project, prepared, editing);
       signal.throwIfAborted();
       if (
@@ -263,7 +241,7 @@ function AccountContents({ session, currentProject, onOpenProject }) {
       const opened = onOpenProject({ ...project, restored: prepared.restored });
       // A synchronous parent may navigate/unmount as soon as it adopts the document.
       if (opened && typeof opened.then === 'function') await opened;
-      acknowledge(project);
+      acknowledge(project, prepared.document);
       setShare(null);
       setNotice({ type: 'success', text: `已打开「${project.name}」的云端版本 ${project.revision}。` });
     });
@@ -729,6 +707,7 @@ export default function AccountPanel({ currentProject, onOpenProject, open, onCl
             <AccountContents
               key={session.key}
               session={session}
+              open={open}
               currentProject={currentProject}
               onOpenProject={onOpenProject}
             />

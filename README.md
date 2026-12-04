@@ -1,13 +1,13 @@
 <div align="center">
   <img src="src/assets/front-series-mark.svg" width="64" height="64" alt="Front-Series 标志" />
   <h1>Front-Series</h1>
-  <p><strong>为桌面、平板和手机装配同一个页面，交付可以继续开发的 React 源码。</strong></p>
-  <p>一个独立的本地优先设计工作台。组件和动效可以复用；每台设备的布局可以单独调整。无需账号。</p>
+  <p><strong>在浏览器里装配响应式页面，交付能独立运行的 React 项目。</strong></p>
+  <p>Front-Series 是一个本地优先的设计工作台。桌面、平板和手机共用组件与动效，各自保留布局。无需账号即可编辑和导出。</p>
   <p><a href="#快速开始">本地运行</a> · <a href="#从一个示例开始">试用示例</a> · <a href="#导出与交接">看交付物</a> · <a href="ARCHITECTURE.md#简体中文">架构</a> · <a href="README.en.md">English</a></p>
   <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支的持续集成状态" /></a></p>
 </div>
 
-<p align="center"><a href="docs/workbench-gallery/components-desktop.png"><img src="docs/workbench-gallery/component-gallery-overview.webp" width="900" alt="实际工作台中的组件画廊：Iridescence、Gradient Text 和 Tilted Card，可展开配置并保存" /></a></p>
+<p align="center"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/front-series-workbench.webp" width="900" alt="Front-Series 工作台的装配示例页：交互控制台、选品页和阅读页都可以打开为自己的草稿" /></a></p>
 
 **9 个[可编辑示例](src/tools/asset-wizard/exampleCatalog.js)** · **219 个[公开素材条目](src/tools/asset-wizard/registryLock.generated.js)** · **129 个[本地预览入口](src/tools/asset-wizard/previewEntries.generated.js)**。条目不等于可运行预览：没有本地适配的素材会显示安装来源和限制。
 
@@ -28,7 +28,9 @@ npm run dev
 
 ## 从一个示例开始
 
-在「我的项目」打开 **序列 · 交互控制台**，切到「触控偏好」，可以直接操作开关，或切换设备查看布局。回到「页面布局」只修改手机上的一个槽位，再切回桌面：组件绑定仍然共享，位置却各自保留。九个内置示例都是可编辑的项目，不是展示图片。
+1. 在「我的项目」打开 **序列 · 交互控制台**。工作台会创建独立草稿，内置示例保持原样。
+2. 切到「触控偏好」试用开关。在「页面布局」移动手机上的一个槽位，再切回桌面：同一个组件绑定在两个设备上可以有不同的位置。
+3. 返回「装配与交付」导出静态 HTML，在工作台之外打开。需要继续开发交互时，导出完整 ZIP，运行里面的 React 应用。
 
 | 在工作台做什么                   | 项目实际保存什么                                                                   |
 | -------------------------------- | ---------------------------------------------------------------------------------- |
@@ -37,7 +39,7 @@ npm run dev
 | 把一个组件和有序动效绑定到槽位   | 多个命名方案。画布只检查最新保存的方案；任意一层无法预览时说明原因，不回退旧方案。 |
 | 关闭、重开或移交项目             | 可回放的编辑历史。没有账号也能撤销、恢复和导出。                                   |
 
-[完整装配示例](docs/workbench-gallery/controls-preferences-desktop.png) · [手机画布](docs/workbench-gallery/project-canvas-phone.png) · [九个示例](docs/workbench-gallery/examples-nine-desktop.png) · [只读分享预览](docs/workbench-gallery/shared-preview-phone.png)
+[组件画廊](docs/workbench-gallery/component-gallery-overview.webp) · [桌面装配](docs/workbench-gallery/controls-preferences-desktop.png) · [手机画布](docs/workbench-gallery/project-canvas-phone.png) · [只读分享预览](docs/workbench-gallery/shared-preview-phone.png)
 
 ## 导出与交接
 

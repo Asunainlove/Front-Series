@@ -3,6 +3,7 @@ import { brief } from './delivery.js';
 import { manifest } from './projectManifest.js';
 import { appFiles, EXPORTED_NODE_MIN } from './exportApp.js';
 import { restore } from './model.js';
+import { MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 import { license, licenseUrl } from './sources.js';
 const json = value => JSON.stringify(value, null, 2);
 export const PACKAGE_LIMIT = 16 * 1024 * 1024;
@@ -140,6 +141,7 @@ export async function readPackageDocument(bytes) {
       invalid();
     const name = decoder.decode(bytes.subarray(pos + 46, next));
     if (!PACKAGE_PATHS.has(name) || names.has(name) || size > ENTRY_LIMIT || (total += size) > PACKAGE_LIMIT) invalid();
+    if (name === 'project.json' && size > MAX_DOCUMENT_JSON_BYTES) throw Error('项目 JSON 超过安全上限。');
     names.add(name);
     if (
       offset + 30 + length > start ||

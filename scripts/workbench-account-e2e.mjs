@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startWorkspaceSite } from '../workspace-service/site.js';
 import { readPackage } from '../src/tools/asset-wizard/archive.js';
+import { prepareJournalDocument } from '../src/tools/asset-wizard/documentCodec.js';
+import { largeHeadingJournal } from './fixtures/largeHeadingJournal.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const distDir = path.resolve(process.argv[2] || path.join(root, 'dist-workspace'));
@@ -127,6 +129,29 @@ try {
   await dialog.getByText(email, { exact: true }).waitFor();
   await button(dialog, '关闭').click();
   console.log('PASS authenticated browser registration, logout, login and Spotlight search');
+
+  const historyPage = await owner.newPage();
+  historyPage.on('pageerror', e => errors.push(e.message));
+  await historyPage.goto(ownerUrl);
+  await button(historyPage, '导入项目').click();
+  const { serialized } = prepareJournalDocument({ schemaVersion: 2, journal: largeHeadingJournal() });
+  await historyPage.getByLabel('导入项目 JSON 或 ZIP').setInputFiles({
+    name: 'long-history.json', mimeType: 'application/json', buffer: Buffer.from(serialized)
+  });
+  await historyPage.getByRole('heading', { name: '组件画廊', exact: true }).waitFor();
+  await button(historyPage, '账号与云端').click();
+  const historyDialog = historyPage.getByRole('dialog', { name: '账号与云端项目' });
+  await button(historyDialog, '保存到云端').click();
+  await historyDialog.getByText('已同步', { exact: true }).waitFor();
+  await historyDialog.getByText('云端版本 1', { exact: true }).waitFor();
+  await button(historyDialog, '更新云端版本').click();
+  await historyDialog.getByText('设计已同步到云端版本 1。', { exact: true }).waitFor();
+  await button(historyDialog, '关闭').click();
+  await button(historyPage, '撤销').click();
+  await button(historyPage, '账号与云端').click();
+  await historyDialog.getByText('有未同步更改', { exact: true }).waitFor();
+  await historyPage.close();
+  console.log('PASS long history import, compact cloud save, no-op revision and unsynced undo');
 
   const accountPhone = await browser.newContext({
     viewport: { width: 390, height: 844 },

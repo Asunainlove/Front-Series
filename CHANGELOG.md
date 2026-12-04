@@ -21,6 +21,7 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- Compressible edit histories can cross 16 MB in memory and still round-trip through JSON, ZIP, draft storage, migration, and account sync. Unsavable documents do not overwrite the previous backup. The account panel compares the acknowledged content, not whether it arrived compressed.
 - Exported CardSwap and Folder components retain their authored text instead of showing upstream examples. Editing a search field clears stale results. A production ZIP browser check exercises both behaviors.
 - Repeated bindings in the canvas, static HTML, implementation brief, and React export reuse per-asset validation within each pass. `npm run bench:workbench:export` reproduces the repeated-binding workload.
 
@@ -74,6 +75,7 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 
 ### 改进
 
+- 超过 16 MB 的可压缩编辑历史现在可以完成 JSON、ZIP、草稿、迁移和云端同步往返。仍然过大的文档不会覆盖旧备份。账号面板按实际内容显示同步状态，不再把压缩方式误认为编辑。
 - `npm run dev` 默认打开 Front-Series 工作台；独立生产构建只包含工作台素材，不再捎带完整目录、工具和公共 registry。
 - 组件或动效受阻时，静态 HTML 和实施说明与画布一致。编辑器加载后，即使断网或浏览器存储写入失败，仍可下载项目 JSON。
 

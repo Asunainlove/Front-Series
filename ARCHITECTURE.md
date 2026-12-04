@@ -44,6 +44,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 - `model.js` defines the project schema and reducer; `assetDomain.js` owns local primitives, semantic roles, registry asset normalization, and compatibility checks. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
 - `useDraftAutosave.js` stamps each edit once for both stores. `draftSnapshots.js` keeps unconfirmed writes under per-project localStorage keys; only an acknowledged IndexedDB write may rotate the shared mirror. `draftShelf.js` merges the two sources without replaying the editor. Opening an already mirrored version does not write it again. Cloud sync is a separate, explicit action.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
+- `documentCodec.js` limits the final UTF-8 JSON to 16 MB and the expanded journal to 64 MB and 50,000 actions. A compressible journal may cross the file limit in memory, but every file must still fit on the wire. Migration checks that its rewritten history can be saved. Cloud sync compares the decoded document, not its gzip bytes, and keeps its separate request limit.
 
 ### Rendering and asset trust boundary
 
@@ -112,7 +113,7 @@ flowchart LR
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
 - `model.js` 定义项目 schema 与 reducer；`assetDomain.js` 独立维护本地原语、语义角色、registry 素材归一化和兼容性校验。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
 - `useDraftAutosave.js` 为两份草稿赋予同一保存版本。`draftSnapshots.js` 按项目保留 localStorage 快照，只有 IndexedDB 确认归档后才轮换共享镜像。`draftShelf.js` 合并列表，不重放编辑历史；打开两份一致的草稿不会重新写盘。云端同步仍需显式操作。
-- `documentCodec.js` 为大历史使用带条目数和 CRC 校验的 gzip 封装。上限为 50,000 次操作、64 MB 展开历史；达到条数上限后可撤销再继续。两侧都写入失败时，编辑器保留内存中的历史，提供 JSON 和 ZIP 备份。
+- `documentCodec.js` 限制最终 UTF-8 JSON 为 16 MB，展开的历史为 64 MB、50,000 次操作。可压缩的历史在内存中可以超过文件上限，写出和读入的文件仍然受限。迁移会检查改写后的历史能否再次保存；云端同步比较解压后的内容，并保留独立的请求上限。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界
