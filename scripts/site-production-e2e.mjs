@@ -29,6 +29,7 @@ try {
       name: 'home',
       route: '/',
       title: /React Bits — Free Animated React Components/,
+      maxEncodedJsBytes: 256 * 1024,
       heading: 'Animated React components for websites people remember.',
       excludes: /^(?:TextureLab-|three\.module-|LanyardDemo-)/
     },
@@ -36,6 +37,7 @@ try {
       name: 'workbench',
       route: '/asset-wizard',
       title: /Front-Series — 设计素材工作台/,
+      maxEncodedJsBytes: 256 * 1024,
       heading: '我的项目',
       excludes: /^(?:TextureLab-|three\.module-|LanyardDemo-)/
     },
@@ -96,6 +98,12 @@ try {
         `${scenario.name} loads its route chunk`
       );
     }
+    if (scenario.maxEncodedJsBytes !== undefined) {
+      assert.ok(
+        pageData.encodedJsBytes <= scenario.maxEncodedJsBytes,
+        `${scenario.name} initial-route JavaScript exceeds ${scenario.maxEncodedJsBytes} encoded bytes (${pageData.encodedJsBytes})`
+      );
+    }
     for (const pattern of scenario.includesAll || []) {
       assert.ok(
         scriptNames.some(file => pattern.test(file)),
@@ -104,7 +112,8 @@ try {
     }
     assert.deepEqual(errors, [], `${scenario.name} has no page errors`);
     console.log(
-      `PASS ${scenario.name}: ${pageData.scripts.length} JS requests, ${pageData.encodedJsBytes} encoded body bytes`
+      `PASS ${scenario.name}: ${pageData.scripts.length} JS requests, ${pageData.encodedJsBytes} encoded body bytes` +
+        (scenario.maxEncodedJsBytes === undefined ? '' : ` (budget ${scenario.maxEncodedJsBytes})`)
     );
     await context.close();
   }
