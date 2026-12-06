@@ -4,12 +4,23 @@
   <p><strong>在浏览器里装配响应式页面，交付能独立运行的 React 项目。</strong></p>
   <p>Front-Series 是一个本地优先的设计工作台。桌面、平板和手机共用组件与动效，各自保留布局。无需账号即可编辑和导出。</p>
   <p><a href="#快速开始">本地运行</a> · <a href="#从一个示例开始">试用示例</a> · <a href="#导出与交接">看交付物</a> · <a href="ARCHITECTURE.md#简体中文">架构</a> · <a href="README.en.md">English</a></p>
-  <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支的持续集成状态" /></a></p>
+  <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支的持续集成状态" /></a> <img src="https://img.shields.io/badge/Node.js-22.21%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22.21 或更高版本" /> <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19" /> <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" alt="Vite 8" /></p>
 </div>
 
 <p align="center"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/front-series-workbench.webp" width="900" alt="Front-Series 工作台的装配示例页：交互控制台、选品页和阅读页都可以打开为自己的草稿" /></a></p>
 
-**9 个[可编辑示例](src/tools/asset-wizard/exampleCatalog.js)** · **219 个[公开素材条目](src/tools/asset-wizard/registryLock.generated.js)** · **129 个[本地预览入口](src/tools/asset-wizard/previewEntries.generated.js)**。条目不等于可运行预览：没有本地适配的素材会显示安装来源和限制。
+**9 个[可编辑示例](src/tools/asset-wizard/exampleCatalog.js)** · **219 个[目录素材条目](src/tools/asset-wizard/registryLock.generated.js)** · **129 个[本地预览适配入口](src/tools/asset-wizard/previewEntries.generated.js)**。素材目录、可安全运行的预览适配与可导出的上游组件是不同概念；未经本地适配的条目会明确显示来源和限制。
+
+## 产品能力
+
+| 从设计到交接的工作流 | Front-Series 如何处理                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| 组合界面素材         | 按用途浏览组件和动效；保存后的素材是独立资产，不会被偷偷插入页面。                                    |
+| 构建响应式页面       | 在同一项目中组织多页内容，并分别调整桌面、平板和手机布局。                                            |
+| 检查预览边界         | 画布、静态 HTML 和实施说明共享同一预览检查；无法安全预览时说明原因，不回退到旧绑定。                  |
+| 安全保存并交付       | 本机自动保存与操作历史无需账号；云同步明确操作；JSON、静态 HTML 与完整 React ZIP 按不同交付场景生成。 |
+
+**独立产品，独立代码仓库。** Front-Series 可以单独克隆、启动和部署；默认使用独立工作台，不要求克隆其他项目或配置第三方 API。上游来源与许可保留在素材记录和导出清单中。
 
 ## 快速开始
 
@@ -32,12 +43,12 @@ npm run dev
 2. 切到「触控偏好」试用开关。在「页面布局」移动手机上的一个槽位，再切回桌面：同一个组件绑定在两个设备上可以有不同的位置。
 3. 返回「装配与交付」导出静态 HTML，在工作台之外打开。需要继续开发交互时，导出完整 ZIP，运行里面的 React 应用。
 
-| 在工作台做什么                   | 项目实际保存什么                                                                   |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| 比较组件和动效，配置后保存       | 素材变体、属性、版本与来源；保存素材不会自动插入页面。                             |
-| 为每页安排标题、表单、控件等槽位 | 每个槽位在桌面、平板和手机的独立坐标。                                             |
-| 把一个组件和有序动效绑定到槽位   | 多个命名方案。画布只检查最新保存的方案；任意一层无法预览时说明原因，不回退旧方案。 |
-| 关闭、重开或移交项目             | 可回放的编辑历史。没有账号也能撤销、恢复和导出。                                   |
+| 在工作台做什么                   | 项目实际保存什么                                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 比较组件和动效，配置后保存       | 素材变体、属性、版本与来源；保存素材不会自动插入页面。                                                                                 |
+| 为每页安排标题、表单、控件等槽位 | 每个槽位在桌面、平板和手机的独立坐标。                                                                                                 |
+| 把一个组件和有序动效绑定到槽位   | 多个命名方案。画布只检查最新保存的方案；任意一层无法预览时说明原因，不回退旧方案。                                                     |
+| 关闭、重开或移交项目             | 可回放的编辑历史。没有账号也能撤销、恢复和导出；另一标签页编辑时不能覆盖；无法确认其他标签页状态时也会禁止删除，打开时可选择独立副本。 |
 
 [组件画廊](docs/workbench-gallery/component-gallery-overview.webp) · [桌面装配](docs/workbench-gallery/controls-preferences-desktop.png) · [手机画布](docs/workbench-gallery/project-canvas-phone.png) · [只读分享预览](docs/workbench-gallery/shared-preview-phone.png)
 
@@ -63,8 +74,8 @@ npm run dev
 ## 架构与验证
 
 - **加载边界**：项目列表不加载完整编辑器。进入素材阶段才加载候选界面，进入布局阶段才加载画布；当前项目的 JSON 备份不依赖这些模块。
-- **构建边界**：独立构建只打包工作台使用的预览、封面和示例图，不复制配套工具站及完整 registry。本次构建目录合计约 7.4 MB（所有文件的未压缩体积，不是首屏流量）。
-- **草稿恢复**：快照与项目库共用保存版本。即使只有一侧写入成功，也能从「我的项目」重开；无法判断先后的旧草稿会让你选择副本。两侧都不可写时，请保持标签页打开，下载含历史的完整 JSON。这份备份可离线导出；清除浏览器数据前，请另存一份。
+- **构建边界**：独立构建只打包工作台使用的预览、封面和示例图，不复制配套工具站及完整 registry；首页、画布、账号面板和导出模块按需要分块加载。
+- **草稿恢复与并发编辑**：快照与项目库共用保存版本；有条件时用浏览器锁从读取到最后一次写入串行保护同一草稿。另一标签页须取消或明确选择独立副本；持有锁时拒绝删除编辑中的草稿，不支持锁的环境则拒绝删除以避免竞态。旧快照无法判断先后时会保留双方并让你选择。两侧都不可写时，请保持标签页打开并下载含历史的完整 JSON。清除浏览器数据前，请另存一份。
 - **服务边界**：账号、SQLite 同步与只读分享是可选功能。SQLite 默认位于 `~/.front-series/workspace.sqlite`。`npm run start:lan` 用于已构建工作台的可信局域网预览，普通 HTTP 不适合传递敏感内容。
 
 | 验证内容                                       | 命令                                                                                |
@@ -77,7 +88,7 @@ npm run dev
 
 浏览器验收需要 Chrome 或 Chromium，可通过 `WORKBENCH_CHROME` 指定路径。完整检查清单见 [CI 配置](.github/workflows/ci.yml)，模块图和服务边界见[架构说明](ARCHITECTURE.md#简体中文)。
 
-`npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时。输出是各运行七次的中位数，不含安装、构建或磁盘读写。
+`npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时；`npm run bench:workbench:undo` 对比完整历史重放与有界撤销窗口；`npm run bench:workbench:persistence` 测量 12,002 与 26,002 条操作历史的序列化、压缩及自动保存耗时。基准在同一进程内多次运行并报告中位数；撤销缓存最多保留 16 个近期状态，并仅对估算不超过 512 KiB 的小型状态启用，不等同于所有设备上的性能承诺。
 
 ## 来源与许可
 

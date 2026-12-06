@@ -120,11 +120,28 @@ function DeliveryActions({ state, journal }) {
 }
 
 /** The registry-backed editor is loaded only after a user opens or creates a workspace. */
-export default function WorkbenchEditor({ request, onFailure, onHome }) {
+export default function WorkbenchEditor({ request, onReady, onFailure, onHome }) {
   const [ready, setReady] = useState(false);
   const session = useWorkbenchSession(ready);
-  const { state, send, workspaceId, journal, document: currentDocument } = session;
-  const { type, id, data, workspaceId: requestedWorkspaceId, key: requestKey, notice } = request;
+  const {
+    state,
+    send,
+    workspaceId,
+    journal,
+    document: currentDocument,
+    cloudRevision,
+    acknowledgeCloudRevision
+  } = session;
+  const {
+    type,
+    id,
+    data,
+    workspaceId: requestedWorkspaceId,
+    key: requestKey,
+    notice,
+    onOpened,
+    revision: requestedCloudRevision
+  } = request;
   const stageTitle = useRef(null);
   const lifecycle = useRef({ session, send, onFailure });
   lifecycle.current = { session, send, onFailure };
@@ -133,6 +150,9 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
     let active = true;
     async function activate() {
       try {
+        // Ignore an effect discarded during initial setup before it requests an editor lock.
+        await Promise.resolve();
+        if (!active) return;
         const current = lifecycle.current;
         if (type === 'new') {
           await current.session.createWorkspace();
@@ -142,11 +162,18 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
           const { createStudioExampleById } = await import('./studioExample.js');
           if (active) await current.session.replaceWorkspace(createStudioExampleById(id));
         } else if (type === 'cloud' || type === 'imported') {
-          await current.session.replaceWorkspace(data, requestedWorkspaceId);
+          await current.session.replaceWorkspace(data, requestedWorkspaceId, {
+            fresh: type === 'imported',
+            onOpened,
+            cloudRevision: requestedCloudRevision
+          });
         } else {
           throw Error('无法识别的工作区打开方式。');
         }
-        if (active) setReady(true);
+        if (active) {
+          setReady(true);
+          onReady?.(current.session.workspaceId);
+        }
       } catch (error) {
         if (active) lifecycle.current.onFailure?.(error);
       }
@@ -155,7 +182,7 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
     return () => {
       active = false;
     };
-  }, [requestKey, type, id, data, requestedWorkspaceId]);
+  }, [requestKey, type, id, data, requestedWorkspaceId, requestedCloudRevision, onOpened, onReady]);
 
   useEffect(() => {
     if (!ready || state.stage !== 4) return;
@@ -176,10 +203,12 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
             id: workspaceId,
             name: state.project.name,
             stage: state.stage,
-            document: currentDocument
+            document: currentDocument,
+            revision: cloudRevision,
+            onRevision: acknowledgeCloudRevision
           }
         : null,
-    [workspaceId, state.project.name, state.stage, currentDocument]
+    [workspaceId, state.project.name, state.stage, currentDocument, cloudRevision, acknowledgeCloudRevision]
   );
   const isAssetStage = state.stage === 1 || state.stage === 2;
 
@@ -202,12 +231,19 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
       <WorkspaceHeader
         state={state}
         status={session.status}
-        onHome={async () => { if (await session.canLeave()) onHome(); }}
+        onHome={async () => {
+          if (await session.canLeave()) onHome();
+        }}
         onVisit={stage => send({ type: 'visit', stage })}
         headerAction={
           <AccountTrigger
             currentProject={accountProject}
-            onOpenProject={project => session.replaceWorkspace(project.restored, project.id)}
+            onOpenProject={project =>
+              session.replaceWorkspace(project.restored, project.id, {
+                onOpened: project.onOpened,
+                cloudRevision: project.revision
+              })
+            }
           />
         }
       />
@@ -225,6 +261,11 @@ export default function WorkbenchEditor({ request, onFailure, onHome }) {
       <div className="wb-wrap">
         <section className="wb-work">
           <StageHeading session={session} titleRef={stageTitle} />
+          {session.copyNotice && (
+            <p className="wb-import-notice" role="status">
+              {session.copyNotice}
+            </p>
+          )}
           {notice && (
             <p className="wb-import-notice" role="status">
               {notice}

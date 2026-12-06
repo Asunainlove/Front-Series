@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSession, reduceSession } from './workbenchSession.js';
-import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, restore } from './model.js';
+import { initial, MAX_LIBRARY_ASSETS, MAX_REPLAY_ENTRIES, replayJournal, restore } from './model.js';
+import { isUndoWindowSafe } from './undoWindow.js';
 import { manifest } from './projectManifest.js';
 
 const id = 'wb-01234567-89ab-cdef-0123-456789abcdef';
@@ -64,8 +65,19 @@ test('redo replays an existing asset save even when a legacy workspace is over t
     props: { text: `Heading ${index}` },
     name: `Heading ${index}`
   }));
-  const action = { type: 'saveAsset', id: 'id-restored-extra', sourceId: 'local/heading', name: 'Legacy extra', value: 'Kept' };
-  const state = { ...initial(), project: { name: 'Legacy', type: '作品集' }, stage: 1, componentAssets: existingAssets };
+  const action = {
+    type: 'saveAsset',
+    id: 'id-restored-extra',
+    sourceId: 'local/heading',
+    name: 'Legacy extra',
+    value: 'Kept'
+  };
+  const state = {
+    ...initial(),
+    project: { name: 'Legacy', type: '作品集' },
+    stage: 1,
+    componentAssets: existingAssets
+  };
   const session = {
     state,
     journal: [start],
@@ -148,4 +160,103 @@ test('valid edits continue beyond the former journal limit and keep full undo an
   assert.equal(JSON.parse(exported).journalArchive.entryCount, edited.journal.length);
   const recovered = restore(exported);
   assert.deepEqual(recovered, { state: edited.state, journal: edited.journal });
+});
+
+test('recent undo windows match full replay through cold start, multiple windows, redo, and a new edit branch', () => {
+  const journal = [
+    start,
+    { type: 'saveAsset', id: 'id-heading', sourceId: 'local/heading', name: '标题', value: '初稿' }
+  ];
+  for (let index = 0; index < 320; index++) {
+    journal.push({ type: 'editAsset', id: 'id-heading', name: '标题', props: { text: `版本 ${index}` } });
+  }
+  const original = createSession(JSON.stringify({ workspaceId: id, schemaVersion: 2, journal }));
+  let current = original;
+  for (let index = 0; index < 21; index++) {
+    current = reduceSession(current, { type: 'undo' });
+    assert.deepEqual(current.state, replayJournal(current.journal));
+  }
+  for (let index = 0; index < 9; index++) {
+    current = reduceSession(current, { type: 'redo' });
+    assert.deepEqual(current.state, replayJournal(current.journal));
+  }
+  const redone = current;
+  current = reduceSession(current, { type: 'undo' });
+  assert.deepEqual(current.state, replayJournal(current.journal));
+  current = reduceSession(current, { type: 'redo' });
+  assert.deepEqual(current, redone);
+  const branched = reduceSession(current, {
+    type: 'editAsset',
+    id: 'id-heading',
+    name: '标题',
+    props: { text: '新分支' }
+  });
+  assert.deepEqual(branched.state, replayJournal(branched.journal));
+  assert.deepEqual(branched.future, []);
+  assert.deepEqual(reduceSession(branched, { type: 'undo' }).state, current.state);
+  assert.equal(original.state.componentAssets[0].props.text, '版本 319');
+});
+
+test('undo window is capped by topology size and abandons its snapshot chain when a page or slot is added', () => {
+  const state = initial();
+  assert.equal(isUndoWindowSafe({ ...state, componentAssets: Array.from({ length: 256 }, () => ({})) }), true);
+  assert.equal(isUndoWindowSafe({ ...state, componentAssets: Array.from({ length: 257 }, () => ({})) }), false);
+  assert.equal(
+    isUndoWindowSafe({ ...state, componentAssets: [{ assetId: 'small', props: { text: 'x'.repeat(100_000) } }] }),
+    true
+  );
+  assert.equal(
+    isUndoWindowSafe({ ...state, componentAssets: [{ assetId: 'large', props: { text: 'x'.repeat(300_000) } }] }),
+    false
+  );
+  assert.equal(
+    isUndoWindowSafe({ ...state, pages: [{ id: 'page', slots: Array.from({ length: 257 }, () => ({})) }] }),
+    false
+  );
+  assert.equal(
+    isUndoWindowSafe({
+      ...state,
+      bindings: {
+        'id-slot': {
+          plans: Array.from({ length: 257 }, (_, index) => ({
+            bindingPlanId: 'plan-' + index,
+            animationAssetIds: []
+          }))
+        }
+      }
+    }),
+    false
+  );
+
+  const journal = [
+    start,
+    { type: 'continue', skip: true },
+    { type: 'continue', skip: true },
+    { type: 'addPage', id: 'id-page', name: '首页' },
+    ...Array.from({ length: 280 }, (_, index) => ({ type: 'renamePage', pageId: 'id-page', name: `首页 ${index}` }))
+  ];
+  let current = createSession(JSON.stringify({ workspaceId: id, schemaVersion: 2, journal }));
+  current = reduceSession(current, { type: 'undo' });
+  assert.deepEqual(current.state, replayJournal(current.journal));
+  current = reduceSession(current, { type: 'addSlot', pageId: 'id-page', id: 'id-slot', role: 'heading' });
+  assert.deepEqual(current.state, replayJournal(current.journal));
+  const undone = reduceSession(current, { type: 'undo' });
+  assert.deepEqual(undone.state, replayJournal(undone.journal));
+  assert.equal(undone.state.pages[0].slots.length, 0);
+  assert.deepEqual(reduceSession(undone, { type: 'redo' }), current);
+});
+
+test('large asset libraries stay out of the bounded undo window', () => {
+  const journal = [
+    start,
+    ...Array.from({ length: 257 }, (_, index) => ({
+      type: 'saveAsset',
+      id: `id-heading-${index}`,
+      sourceId: 'local/heading',
+      name: `标题 ${index}`,
+      value: `内容 ${index}`
+    }))
+  ];
+  assert.equal(replayJournal(journal).componentAssets.length, 257);
+  assert.equal(isUndoWindowSafe(replayJournal(journal)), false);
 });

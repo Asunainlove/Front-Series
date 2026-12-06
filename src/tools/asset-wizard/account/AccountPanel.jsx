@@ -108,11 +108,14 @@ function AccountContents({ session, currentProject, onOpenProject, open }) {
   }, [currentProject, open, user]);
   const currentIsShareable = Boolean(currentProject?.stage === 4 && currentPrepared?.restored.state.pages.length);
   const remote = projects.find(item => item.id === currentId);
-  const baseRevision = currentId && book ? book.get(currentId) : null;
+  const baseRevision = currentId && book ? (currentProject?.revision ?? book.get(currentId)) : null;
   const currentConflicted =
     conflictedIds.has(currentId) || (baseRevision !== null && remote && remote.revision !== baseRevision);
   const currentIsSaved = useMemo(
-    () => !currentConflicted && currentPrepared && lastSynced?.id === currentId &&
+    () =>
+      !currentConflicted &&
+      currentPrepared &&
+      lastSynced?.id === currentId &&
       equalJson(lastSynced.document, currentPrepared.document),
     [currentConflicted, currentPrepared, lastSynced, currentId]
   );
@@ -188,6 +191,7 @@ function AccountContents({ session, currentProject, onOpenProject, open }) {
   function acknowledge(record, document) {
     signal.throwIfAborted();
     book.acknowledge(record.id, record.revision);
+    currentProject?.onRevision?.(record.id, record.revision);
     setLastSynced({ id: record.id, document });
     setConflictedIds(ids => {
       const next = new Set(ids);
@@ -206,7 +210,7 @@ function AccountContents({ session, currentProject, onOpenProject, open }) {
     const { id } = currentProject;
     const { document } = currentPrepared || prepareEditorProject(currentProject);
     try {
-      const saved = await syncProjectDocument(id, document, book.get(id), signal);
+      const saved = await syncProjectDocument(id, document, baseRevision, signal);
       acknowledge(saved, expandJournalDocument(saved.document));
       return saved;
     } catch (error) {
@@ -238,9 +242,21 @@ function AccountContents({ session, currentProject, onOpenProject, open }) {
         !window.confirm(`${warning}\n打开「${project.name}」的云端版本 ${project.revision}？取消可保留本地草稿。`)
       )
         return;
-      const opened = onOpenProject({ ...project, restored: prepared.restored });
-      // A synchronous parent may navigate/unmount as soon as it adopts the document.
-      if (opened && typeof opened.then === 'function') await opened;
+      const opened = onOpenProject({
+        ...project,
+        restored: prepared.restored,
+        onOpened: workspaceId => {
+          if (workspaceId === project.id) book.acknowledge(project.id, project.revision);
+        }
+      });
+      // The dashboard can unmount this panel before the editor takes ownership.
+      const workspaceId = opened && typeof opened.then === 'function' ? await opened : project.id;
+      signal.throwIfAborted();
+      if (workspaceId !== project.id) {
+        setShare(null);
+        setNotice({ type: 'success', text: `已在独立副本中打开「${project.name}」；原云端项目不会被修改。` });
+        return;
+      }
       acknowledge(project, prepared.document);
       setShare(null);
       setNotice({ type: 'success', text: `已打开「${project.name}」的云端版本 ${project.revision}。` });

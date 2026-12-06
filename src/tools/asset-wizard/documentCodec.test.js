@@ -7,9 +7,51 @@ import {
   JOURNAL_ARCHIVE_ENCODING,
   MAX_EXPANDED_DOCUMENT_BYTES,
   packJournalDocument,
+  prepareJournalDocument,
   prepareJournalDocumentAsync
 } from './documentCodec.js';
+test('long journals preserve the exact plain JSON shape when compression is not requested', () => {
+  const source = {
+    schemaVersion: 2,
+    workspaceId: 'wb-plain-long',
+    journal: Array.from({ length: 12_001 }, (_, index) => ({
+      type: 'editAsset',
+      id: 'id-title',
+      value: `标题 ${index}`
+    })),
+    project: { name: '测试项目' }
+  };
+  const prepared = prepareJournalDocument(source, { byCount: false });
+  assert.equal(prepared.serialized, JSON.stringify(source));
+  assert.deepEqual(prepared.document, source);
+});
 
+test('long-history serialization falls back when the root journal is non-enumerable', () => {
+  const document = { schemaVersion: 2, workspaceId: 'wb-hidden-journal' };
+  Object.defineProperty(document, 'journal', {
+    value: Array.from({ length: 12_001 }, (_, index) => ({ type: 'visit', stage: index % 4 })),
+    enumerable: false
+  });
+  const prepared = prepareJournalDocument(document, { byCount: false });
+  assert.equal(prepared.serialized, JSON.stringify(document));
+});
+test('long-history serialization falls back when the journal has key-sensitive toJSON behavior', () => {
+  const journal = Array.from({ length: 12_001 }, (_, index) => ({ type: 'visit', stage: index % 4 }));
+  journal.toJSON = key => [{ type: 'start', name: key || 'root', projectType: '作品集' }];
+  const document = { schemaVersion: 2, workspaceId: 'wb-to-json', journal };
+  const prepared = prepareJournalDocument(document, { byCount: false });
+  assert.equal(prepared.serialized, JSON.stringify(document));
+});
+test('long journal packing locates the root history even when nested metadata contains a journal key', () => {
+  const source = {
+    schemaVersion: 2,
+    metadata: { journal: [], note: 'emoji 😀 and nested metadata' },
+    journal: Array.from({ length: 12_001 }, (_, index) => ({ type: 'visit', stage: index % 4 }))
+  };
+  const packed = prepareJournalDocument(source).document;
+  assert.ok(packed.journalArchive);
+  assert.deepEqual(expandJournalDocument(packed), source);
+});
 test('large journals round-trip losslessly in a bounded gzip envelope', async () => {
   const journal = Array.from({ length: 12_001 }, (_, index) => ({
     type: 'editAsset',

@@ -42,9 +42,12 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 - `WorkbenchEditor.jsx` loads on open/create, `Candidates.jsx` on entering the asset stages, and `studioExample.js` on opening an example. The editor keeps `projectManifest.js` and the download helper available offline; HTML/brief and ZIP generation load on demand.
 - The responsive `Canvas.jsx` is lazy-loaded at the layout stage; the development history panel is lazy-loaded in development. `AccountPanel.jsx` and the dashboard import/recovery dialog load on their respective user actions.
 - `model.js` defines the project schema and reducer; `assetDomain.js` owns local primitives, semantic roles, registry asset normalization, and compatibility checks. User changes are recorded as journal actions; `workbenchSession.js` provides replay, undo, redo, and workspace IDs.
+- `undoWindow.js` keeps at most 16 transient recent states for topology-preserving edits only when the topology is small and the estimated state footprint is at most 512 KiB. The journal remains the persisted/exported source of truth; structural edits and large states use full replay.
+- `draftOwnership.js` holds a per-project browser lock from before reading a draft through editor cleanup and the final pending write. A competing tab must cancel or open a new ID; deleting a locked draft is rejected, and deletion also fails closed when lock support is unavailable. Environments without lock support never silently write to an existing ID. `loadLocalDraft.js` handles legacy snapshot selection separately.
+- Dashboard cloud opens carry the fetched revision into the new editor session. A save uses that exact base revision and the service's compare-and-swap check; editor acknowledgements update the live session even when browser storage is unavailable.
 - `useDraftAutosave.js` stamps each edit once for both stores. `draftSnapshots.js` keeps unconfirmed writes under per-project localStorage keys; only an acknowledged IndexedDB write may rotate the shared mirror. `draftShelf.js` merges the two sources without replaying the editor. Opening an already mirrored version does not write it again. Cloud sync is a separate, explicit action.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
-- `documentCodec.js` limits the final UTF-8 JSON to 16 MB and the expanded journal to 64 MB and 50,000 actions. A compressible journal may cross the file limit in memory, but every file must still fit on the wire. Migration checks that its rewritten history can be saved. Cloud sync compares the decoded document, not its gzip bytes, and keeps its separate request limit.
+- `documentCodec.js` limits the final UTF-8 JSON to 16 MB and the expanded journal to 64 MB and 50,000 actions. Long journals are serialized once before compression to avoid an extra full-document copy. A compressible journal may cross the file limit in memory, but every file must still fit on the wire. Migration checks that its rewritten history can be saved. Cloud sync compares the decoded document, not its gzip bytes, and keeps its separate request limit.
 
 ### Rendering and asset trust boundary
 
@@ -112,8 +115,11 @@ flowchart LR
 - 打开或新建工作区时加载 `WorkbenchEditor.jsx`，进入素材阶段时加载 `Candidates.jsx`，打开示例时加载 `studioExample.js`。编辑器内置 `projectManifest.js` 和下载助手，离线仍可导出 JSON；HTML、实施说明和 ZIP 则按操作加载。
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。
 - `model.js` 定义项目 schema 与 reducer；`assetDomain.js` 独立维护本地原语、语义角色、registry 素材归一化和兼容性校验。用户操作记录为 journal actions；`workbenchSession.js` 提供重放、撤销、重做和工作区 ID。
+- `undoWindow.js` 仅为不改变页面、槽位或资产结构且拓扑较小的编辑保留最多 16 个临时近期状态，并要求状态体积估算不超过 512 KiB；journal 仍是唯一持久化和导出的事实来源。结构性修改及大型状态继续完整重放。
+- `draftOwnership.js` 在读取原稿之前获取项目级浏览器锁，并持有到编辑器关闭和最后一次写入结束。其他标签页必须取消或使用新 ID 创建副本；编辑期间会拒绝移入已删除。不支持浏览器锁时，删除也会失败关闭，且不会静默覆盖已有 ID。`loadLocalDraft.js` 独立处理旧快照的选择。
+- 从项目首页打开云端稿时，把服务端返回的确切修订号传入新编辑器会话。保存基于该版本并通过服务端 compare-and-swap 校验；即使浏览器存储不可用，当前编辑器仍保留并更新修订号。
 - `useDraftAutosave.js` 为两份草稿赋予同一保存版本。`draftSnapshots.js` 按项目保留 localStorage 快照，只有 IndexedDB 确认归档后才轮换共享镜像。`draftShelf.js` 合并列表，不重放编辑历史；打开两份一致的草稿不会重新写盘。云端同步仍需显式操作。
-- `documentCodec.js` 限制最终 UTF-8 JSON 为 16 MB，展开的历史为 64 MB、50,000 次操作。可压缩的历史在内存中可以超过文件上限，写出和读入的文件仍然受限。迁移会检查改写后的历史能否再次保存；云端同步比较解压后的内容，并保留独立的请求上限。
+- `documentCodec.js` 限制最终 UTF-8 JSON 为 16 MB，展开的历史为 64 MB、50,000 次操作。长历史在压缩前只序列化一次，避免额外复制整份文档。可压缩的历史在内存中可以超过文件上限，写出和读入的文件仍然受限。迁移会检查改写后的历史能否再次保存；云端同步比较解压后的内容，并保留独立的请求上限。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
 
 ### 渲染与素材信任边界

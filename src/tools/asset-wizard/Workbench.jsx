@@ -1,5 +1,5 @@
 import './workbench.css';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ProjectDashboard from './ProjectDashboard.jsx';
 import AccountTrigger from './account/AccountTrigger.jsx';
 import DraftImportTrigger from './DraftImportTrigger.jsx';
@@ -19,7 +19,9 @@ function EditorError({ message, onBack }) {
       <section className="wb-dashboard-empty is-starter" role="alert">
         <h1>无法打开工作区</h1>
         <p>{message || '工作区加载失败，请返回项目列表后重试。'}</p>
-        <button className="wb-primary" type="button" onClick={onBack}>返回项目列表</button>
+        <button className="wb-primary" type="button" onClick={onBack}>
+          返回项目列表
+        </button>
       </section>
     </main>
   );
@@ -37,24 +39,67 @@ export default function Workbench() {
   const dashboard = useDashboardSession();
   const [request, setRequest] = useState(null);
   const [error, setError] = useState('');
+  const pendingCloudOpen = useRef(null);
 
   function openEditor(type, extra = {}) {
     setError('');
     setRequest({ type, key: requestKey(type), ...extra });
   }
 
+  function openCloudProject(project) {
+    const key = requestKey('cloud');
+    setError('');
+    return new Promise((resolve, reject) => {
+      pendingCloudOpen.current = { key, resolve, reject };
+      setRequest({
+        type: 'cloud',
+        key,
+        workspaceId: project.id,
+        data: project.restored,
+        revision: project.revision,
+        onOpened: workspaceId => {
+          const pending = pendingCloudOpen.current;
+          if (pending?.key !== key) return;
+          pendingCloudOpen.current = null;
+          try {
+            project.onOpened?.(workspaceId);
+            pending.resolve(workspaceId);
+          } catch (error) {
+            pending.reject(error);
+          }
+        }
+      });
+    });
+  }
+
   if (error) return <EditorError message={error} onBack={() => setError('')} />;
 
   if (request) {
     return (
-      <Suspense fallback={<p className="wb-loading" role="status">正在打开工作区…</p>}>
-        <WorkbenchEditor request={request} onHome={() => {
-          setRequest(null);
-          void dashboard.refreshDrafts();
-        }} onFailure={error => {
-          setRequest(null);
-          setError(error?.message || '工作区加载失败，请稍后重试。');
-        }} />
+      <Suspense
+        fallback={
+          <p className="wb-loading" role="status">
+            正在打开工作区…
+          </p>
+        }
+      >
+        <WorkbenchEditor
+          request={request}
+          onHome={() => {
+            setRequest(null);
+            void dashboard.refreshDrafts();
+          }}
+          onReady={request.onOpened}
+          onFailure={error => {
+            setRequest(null);
+            setError(error?.code === 'DRAFT_OPEN_CANCELLED' ? '' : error?.message || '工作区加载失败，请稍后重试。');
+            const pending = pendingCloudOpen.current;
+            if (pending?.key === request.key) {
+              pendingCloudOpen.current = null;
+              pending.reject(error);
+            }
+          }}
+        />
       </Suspense>
     );
   }
@@ -63,11 +108,7 @@ export default function Workbench() {
     <ProjectDashboard
       drafts={dashboard.drafts}
       status={dashboard.status}
-      headerAction={
-        <AccountTrigger
-          onOpenProject={project => openEditor('cloud', { workspaceId: project.id, data: project.restored })}
-        />
-      }
+      headerAction={<AccountTrigger onOpenProject={openCloudProject} />}
       importAction={
         <DraftImportTrigger
           onImported={(message, id, data) => openEditor('imported', { workspaceId: id, data, notice: message })}

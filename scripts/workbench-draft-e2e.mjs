@@ -186,3 +186,93 @@ export async function verifyLegacyChoice(page) {
   await page.locator('.wb-project-open').filter({ hasText: '项目库原稿' }).waitFor();
   assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).workspaceId, CURRENT_DRAFT_KEY), id);
 }
+
+export async function verifyTwoTabDraft(page) {
+  const name = '双标签草稿';
+  await startProject(page, name);
+  const snapshot = p => p.evaluate(key => JSON.parse(localStorage.getItem(key)), MIRROR_KEY);
+  const original = (await snapshot(page)).workspaceId;
+  const unsupported = await page.context().newPage();
+  await unsupported.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+  });
+  await unsupported.goto(page.url());
+  await unsupported.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
+  const unsupportedCard = unsupported.locator('.wb-project-card').filter({ hasText: name });
+  const unsupportedDeletePrompt = unsupported.waitForEvent('dialog');
+  const unsupportedDeleting = unsupportedCard.getByRole('button', { name: `删除 ${name}`, exact: true }).click();
+  const unsupportedPrompt = await unsupportedDeletePrompt;
+  await unsupportedPrompt.accept();
+  await unsupportedDeleting;
+  await unsupported.getByRole('status').filter({ hasText: '无法确认其他标签页' }).waitFor();
+  assert.equal(await unsupportedCard.locator('.wb-project-open').isEnabled(), true);
+  await unsupported.close();
+
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const originalCard = other.locator('.wb-project-card').filter({ hasText: name });
+  await originalCard.getByRole('button', { name: `删除 ${name}`, exact: true }).waitFor();
+  const deletePrompt = other.waitForEvent('dialog');
+  const deleting = originalCard.getByRole('button', { name: `删除 ${name}`, exact: true }).click();
+  const prompt = await deletePrompt;
+  await prompt.accept();
+  await deleting;
+  await other.getByRole('status').filter({ hasText: '仍在被编辑或保存' }).waitFor();
+  assert.equal(await originalCard.locator('.wb-project-open').isEnabled(), true);
+  const open = p => p.locator('.wb-project-open').filter({ hasText: name }).click();
+  const confirmOpen = async accept => {
+    const waiting = other.waitForEvent('dialog');
+    const clicked = open(other);
+    const dialog = await waiting;
+    assert.match(dialog.message(), /另一个标签页正在编辑/);
+    await (accept ? dialog.accept() : dialog.dismiss());
+    await clicked;
+  };
+  await confirmOpen(false);
+  await other.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
+  await confirmOpen(true);
+  await other.getByText('正在编辑独立副本；后续保存不会修改原草稿。', { exact: true }).waitFor();
+  await other.getByText('已保存到此浏览器', { exact: true }).waitFor();
+  const copy = (await snapshot(other)).workspaceId;
+  assert.notEqual(copy, original);
+
+  await button(page, '明确跳过此阶段 →').click();
+  await gallery(page, '动效画廊').waitFor();
+  await page.getByText('已保存到此浏览器', { exact: true }).waitFor();
+  await button(other, '撤销').click();
+  await other.locator('.wb-setup').waitFor();
+  await other.getByText('已保存到此浏览器', { exact: true }).waitFor();
+  assert.equal((await snapshot(other)).workspaceId, copy);
+  assert.deepEqual((await snapshot(other)).journal, []);
+  await page.close(); // the browser releases the original lock, even without an in-app navigation
+  await home(other).click();
+  await open(other);
+  await gallery(other, '动效画廊').waitFor();
+  const rows = await other.evaluate(
+    async ids => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('react-bits-design-workbench', 2);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        const tx = db.transaction('drafts', 'readonly');
+        return await Promise.all(
+          ids.map(
+            id =>
+              new Promise((resolve, reject) => {
+                const request = tx.objectStore('drafts').get(id);
+                request.onsuccess = () => resolve(request.result?.journal.map(command => command.type));
+                request.onerror = () => reject(request.error);
+              })
+          )
+        );
+      } finally {
+        db.close();
+      }
+    },
+    [original, copy]
+  );
+  assert.deepEqual(rows, [['start', 'continue'], []]);
+  await other.close();
+}

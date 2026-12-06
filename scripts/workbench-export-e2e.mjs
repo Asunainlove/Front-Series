@@ -103,6 +103,10 @@ try {
   await browser?.close();
   if (server) await new Promise(resolve => server.httpServer.close(resolve));
   const dir = await fs.realpath(out);
-  if (dir !== out || path.dirname(dir) !== (await fs.realpath(cache))) throw Error('Unexpected temporary export path');
-  await fs.rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  if (dir !== out || path.dirname(dir) !== (await fs.realpath(cache))) {
+    console.error(`Refusing to remove an unexpected temporary export path: ${dir}`);
+    process.exitCode = 1;
+  } else {
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
 }

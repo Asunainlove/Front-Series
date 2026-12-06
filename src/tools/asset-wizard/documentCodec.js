@@ -147,6 +147,93 @@ const fileTooLarge = () => Error('项目文件超过安全上限，当前草稿�
 const historyTooLarge = () => Error('项目历史超过安全上限，当前草稿未覆盖。');
 const wireSize = raw => (raw.length > MAX_DOCUMENT_JSON_BYTES ? Infinity : utf8ByteLength(raw));
 
+function skipJsonString(raw, start) {
+  if (raw[start] !== '"') return -1;
+  for (let index = start + 1; index < raw.length; index++) {
+    if (raw[index] === '\\') index++;
+    else if (raw[index] === '"') return index + 1;
+  }
+  return -1;
+}
+
+function skipJsonValue(raw, start) {
+  const first = raw[start];
+  if (first === '"') return skipJsonString(raw, start);
+  if (first !== '{' && first !== '[') {
+    let end = start;
+    while (end < raw.length && raw[end] !== ',' && raw[end] !== '}' && raw[end] !== ']') end++;
+    return end;
+  }
+
+  const closing = [first === '{' ? '}' : ']'];
+  for (let index = start + 1; index < raw.length; index++) {
+    const character = raw[index];
+    if (character === '"') {
+      index = skipJsonString(raw, index) - 1;
+      if (index < 0) return -1;
+    } else if (character === '{') closing.push('}');
+    else if (character === '[') closing.push(']');
+    else if (character === '}' || character === ']') {
+      if (closing.pop() !== character) return -1;
+      if (!closing.length) return index + 1;
+    }
+  }
+  return -1;
+}
+
+function rootPropertyValue(raw, target) {
+  let index = 0;
+  if (raw[index++] !== '{') return null;
+  while (index < raw.length) {
+    if (raw[index] === '}') return null;
+    const keyEnd = skipJsonString(raw, index);
+    if (keyEnd < 0) return null;
+    const key = JSON.parse(raw.slice(index, keyEnd));
+    index = keyEnd;
+    if (raw[index++] !== ':') return null;
+    const valueStart = index;
+    const valueEnd = skipJsonValue(raw, valueStart);
+    if (valueEnd < 0) return null;
+    if (key === target) return { start: valueStart, end: valueEnd };
+    index = valueEnd;
+    if (raw[index] === ',') index++;
+    else if (raw[index] !== '}') return null;
+  }
+  return null;
+}
+
+function journalEnvelope(document) {
+  // Preserve JSON.stringify(document)'s property order and nested serialization,
+  // but avoid constructing the full uncompressed document before gzip.
+  if (Object.getPrototypeOf(document) !== Object.prototype || typeof document.toJSON === 'function') return null;
+  const journalDescriptor = Object.getOwnPropertyDescriptor(document, 'journal');
+  if (!journalDescriptor?.enumerable || !Object.hasOwn(journalDescriptor, 'value')) return null;
+  const journal = journalDescriptor.value;
+  if (Object.getPrototypeOf(journal) !== Array.prototype || typeof journal.toJSON === 'function') return null;
+  for (const key of Object.keys(document)) {
+    const descriptor = Object.getOwnPropertyDescriptor(document, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value')) return null;
+  }
+
+  const emptyRaw = JSON.stringify({ ...document, journal: [] });
+  if (typeof emptyRaw !== 'string') return null;
+  const range = rootPropertyValue(emptyRaw, 'journal');
+  if (!range || emptyRaw.slice(range.start, range.end) !== '[]') return null;
+  const prefix = emptyRaw.slice(0, range.start);
+  const suffix = emptyRaw.slice(range.end);
+  const prefixBytes = utf8ByteLength(prefix);
+  const suffixBytes = utf8ByteLength(suffix);
+  return {
+    emptyBytes: prefixBytes + 2 + suffixBytes,
+    rawBytes(journalBytes) {
+      return prefixBytes + journalBytes.length + suffixBytes;
+    },
+    serialize(journalJson) {
+      return prefix + journalJson + suffix;
+    }
+  };
+}
+
 export function readJournalDocument(raw) {
   if (typeof raw !== 'string' || wireSize(raw) > MAX_DOCUMENT_JSON_BYTES) throw Error('项目文件过大');
   return expandJournalDocument(JSON.parse(raw));
@@ -158,6 +245,37 @@ function prepareJournalInput(document, { byCount = true } = {}) {
   if (!packedInput && (!Array.isArray(document.journal) || document.journal.length > MAX_REPLAY_ENTRIES)) {
     throw historyTooLarge();
   }
+
+  // Long histories are the common compression path. Avoid creating the complete
+  // uncompressed document string before the journal has even been compressed.
+  // The envelope is exact for JSON documents produced by this workbench, while a
+  // conservative fallback keeps malformed/custom objects on the old path.
+  if (!packedInput && document.journal.length > MAX_PLAIN_JOURNAL_ENTRIES) {
+    const journalJson = JSON.stringify(document.journal);
+    if (typeof journalJson !== 'string') throw historyTooLarge();
+    if (journalJson.length > MAX_EXPANDED_DOCUMENT_BYTES) throw historyTooLarge();
+    const journalBytes = strToU8(journalJson);
+    if (journalBytes.length > MAX_EXPANDED_DOCUMENT_BYTES) throw historyTooLarge();
+    const envelope = journalEnvelope(document);
+    if (envelope) {
+      const rawBytes = envelope.rawBytes(journalBytes);
+      if (!byCount && rawBytes < PACK_DOCUMENT_AT_BYTES) {
+        return { document, raw: envelope.serialize(journalJson), rawBytes, journalBytes: null };
+      }
+      if (rawBytes > MAX_DOCUMENT_JSON_BYTES && envelope.emptyBytes > MAX_DOCUMENT_JSON_BYTES) {
+        throw fileTooLarge();
+      }
+      return {
+        document,
+        raw: rawBytes <= MAX_DOCUMENT_JSON_BYTES ? envelope.serialize(journalJson) : null,
+        rawBytes,
+        journalBytes
+      };
+    }
+    // A non-standard object with a custom JSON representation should retain the
+    // previous behavior rather than trusting the splice optimization.
+  }
+
   const raw = JSON.stringify(document);
   if (typeof raw !== 'string') throw fileTooLarge();
   const rawBytes = wireSize(raw);

@@ -101,10 +101,10 @@ export default function DraftRecovery({
     }
   }
 
-  async function replace(data, id = newWorkspaceId(), options) {
-    if (session) await session.replaceWorkspace(data, id, options);
+  async function replace(data, id, options) {
+    const target = session ? await session.replaceWorkspace(data, id, options) : (id ?? newWorkspaceId());
     setProposed(null);
-    return id;
+    return target;
   }
 
   async function openImported(data, notice, options) {
@@ -144,7 +144,9 @@ export default function DraftRecovery({
       await putArchive('archive-' + uuid(), proposed.document);
       setArchives(await listArchives());
       if (migrated) {
-        await openImported(migrated, '已归档原始 JSON，并创建使用当前 registry revision 的独立迁移副本。', { releaseRecovery: true });
+        await openImported(migrated, '已归档原始 JSON，并创建使用当前 registry revision 的独立迁移副本。', {
+          releaseRecovery: true
+        });
       } else {
         setProposed(null);
         setMessage('原始版本已按只读 JSON 归档；当前可编辑草稿未被覆盖。');
@@ -248,17 +250,15 @@ export default function DraftRecovery({
           >
             检查原草稿与迁移选项
           </button>
-          <button
-            type="button"
-            onClick={() => void run(() => download('recovery.json', 'application/json', recovery))}
-          >
+          <button type="button" onClick={() => void run(() => download('recovery.json', 'application/json', recovery))}>
             下载未覆盖的原始草稿
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => {
-              if (window.confirm('放弃无法读取的原草稿，改为保存当前工作？')) void run(() => replace({ state, journal }, workspaceId, { releaseRecovery: true }));
+              if (window.confirm('放弃无法读取的原草稿，改为保存当前工作？'))
+                void run(() => replace({ state, journal }, workspaceId, { releaseRecovery: true }));
             }}
           >
             启用新草稿
@@ -351,10 +351,12 @@ export default function DraftRecovery({
             type="button"
             className="wb-with-icon"
             disabled={busy || needsRecovery}
-            onClick={() => void run(async () => {
-              await replace({ state: initial(), journal: [] });
-              setMessage('已创建空白草稿');
-            })}
+            onClick={() =>
+              void run(async () => {
+                await replace({ state: initial(), journal: [] });
+                setMessage('已创建空白草稿');
+              })
+            }
           >
             <FolderPlus size={16} aria-hidden="true" /> 新建项目
           </button>

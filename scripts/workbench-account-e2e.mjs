@@ -37,7 +37,10 @@ try {
   page.on('request', request => initialResources.push(request.url()));
   page.on('pageerror', e => errors.push(e.message));
   const ownerUrl = `${site.origin}/asset-wizard`;
-  const archiveFailureContext = await browser.newContext({ viewport: { width: 1360, height: 940 }, reducedMotion: 'reduce' });
+  const archiveFailureContext = await browser.newContext({
+    viewport: { width: 1360, height: 940 },
+    reducedMotion: 'reduce'
+  });
   await archiveFailureContext.addInitScript(() => {
     const openTransaction = IDBDatabase.prototype.transaction;
     let abortArchiveRead = true;
@@ -136,7 +139,9 @@ try {
   await button(historyPage, '导入项目').click();
   const { serialized } = prepareJournalDocument({ schemaVersion: 2, journal: largeHeadingJournal() });
   await historyPage.getByLabel('导入项目 JSON 或 ZIP').setInputFiles({
-    name: 'long-history.json', mimeType: 'application/json', buffer: Buffer.from(serialized)
+    name: 'long-history.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serialized)
   });
   await historyPage.getByRole('heading', { name: '组件画廊', exact: true }).waitFor();
   await button(historyPage, '账号与云端').click();
@@ -225,8 +230,10 @@ try {
   assert.equal(state.pages.length, 2);
   await board.screenshot({ path: path.join(artifacts, 'assembly-desktop.png') });
   await account();
-  const waitWrite = method =>
-    page.waitForResponse(r => r.request().method() === method && /\/api\/workspace\/projects\/[^/]+$/.test(r.url()));
+  const waitWrite = (method, targetPage = page) =>
+    targetPage.waitForResponse(
+      r => r.request().method() === method && /\/api\/workspace\/projects\/[^/]+$/.test(r.url())
+    );
   const saving = waitWrite('PUT');
   await button(dialog, '保存到云端').click();
   const saved = await saving;
@@ -304,12 +311,96 @@ try {
   await preview.getByRole('alert').waitFor();
   assert.equal(await mobileBoard.count(), 0);
   await button(dialog, '关闭').click();
+
+  // Remove the ordinary browser revision cache and make revision writes unavailable. Reopening
+  // from the dashboard must seed the fresh editor from the fetched cloud record itself.
+  const cloudProjectId = await page.evaluate(() => {
+    const mirror = JSON.parse(localStorage.getItem('front-series:draft:mirror'));
+    const prefix = 'front-series:revision:v1:';
+    for (const storage of [localStorage, sessionStorage]) {
+      for (let index = storage.length - 1; index >= 0; index--) {
+        const key = storage.key(index);
+        if (key?.startsWith(prefix)) storage.removeItem(key);
+      }
+    }
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith(prefix)) throw new DOMException('Revision storage unavailable', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+    return mirror.workspaceId;
+  });
   await page.getByRole('link', { name: 'Front-Series 设计工作台主页' }).click();
   await account();
   const remote = dialog.locator('.fs-cloud-item').filter({ hasText: '光栈 · 灵感索引' });
   await button(remote, '打开').click();
   await page.getByRole('heading', { name: '装配与交付', exact: true }).waitFor();
   await page.locator('.wb-final .gradient-text__content').waitFor();
+  await button(page.getByRole('navigation', { name: '主流程' }), '页面布局').click();
+  await page.getByLabel('页面名称').fill('云端重开后继续编辑');
+  await button(page, '重命名当前页').click();
+  await button(page, '进入最终装配 →').click();
+  await page.getByRole('heading', { name: '装配与交付', exact: true }).waitFor();
+  await account();
+  const resumedCloudWrite = waitWrite('PUT');
+  await button(dialog, '更新云端版本').click();
+  assert.ok((await resumedCloudWrite).ok(), 'a dashboard-opened cloud revision remains a valid save baseline');
+  await dialog.getByText('设计已同步到云端版本 3。', { exact: true }).waitFor();
+  assert.equal(cloudProjectId.length > 0, true);
+  await button(dialog, '关闭').click();
+
+  await page.getByRole('link', { name: 'Front-Series 设计工作台主页' }).click();
+  await account();
+  const currentRemote = dialog.locator('.fs-cloud-item').filter({ hasText: '光栈 · 灵感索引' });
+  assert.match(await currentRemote.innerText(), /版本 3/);
+  await button(currentRemote, '打开').click();
+  await page.getByRole('heading', { name: '装配与交付', exact: true }).waitFor();
+  await page.locator('.wb-final .gradient-text__content').waitFor();
+
+  // A second tab must open its own copy and must be able to publish that copy under its new ID.
+  // This also verifies that dashboard navigation does not acknowledge the cloud revision too early.
+  const concurrent = await owner.newPage();
+  concurrent.on('pageerror', error => errors.push(error.message));
+  concurrent.setDefaultTimeout(20_000);
+  await concurrent.goto(ownerUrl);
+  await concurrent.getByRole('heading', { name: '我的项目' }).waitFor();
+  await button(concurrent, '账号与云端').click();
+  const concurrentDialog = concurrent.getByRole('dialog', { name: '账号与云端项目' });
+  const sameCloudProject = concurrentDialog.locator('.fs-cloud-item').filter({ hasText: '光栈 · 灵感索引' });
+  const waitingForCopyChoice = concurrent.waitForEvent('dialog');
+  const openingCopy = button(sameCloudProject, '打开').click();
+  const copyChoice = await waitingForCopyChoice;
+  assert.match(copyChoice.message(), /另一个标签页正在编辑/);
+  await copyChoice.accept();
+  await openingCopy;
+  await concurrent.getByText('正在编辑独立副本；后续保存不会修改原草稿。', { exact: true }).waitFor();
+  await button(concurrent, '账号与云端').click();
+  const copyDialog = concurrent.getByRole('dialog', { name: '账号与云端项目' });
+  const createdCloudCopy = waitWrite('PUT', concurrent);
+  await button(copyDialog, '保存到云端').click();
+  assert.ok((await createdCloudCopy).ok(), 'an independently opened copy starts a new cloud project');
+  await copyDialog.getByText('设计已同步到云端版本 1。', { exact: true }).waitFor();
+  await button(copyDialog, '关闭').click();
+  const copyId = await concurrent.evaluate(
+    () => JSON.parse(localStorage.getItem('front-series:draft:mirror')).workspaceId
+  );
+  const removedCopy = await page.evaluate(
+    async id =>
+      (
+        await fetch('/api/workspace/projects/' + encodeURIComponent(id), {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-front-series-request': '1'
+          },
+          body: JSON.stringify({ expectedRevision: 1 })
+        })
+      ).status,
+    copyId
+  );
+  assert.equal(removedCopy, 204, 'remove the temporary cloud copy created by this acceptance check');
+  await concurrent.close();
+
   // Start a blank project through normal controls, with a real search form and an explicitly unbound slot.
   await page.getByRole('link', { name: 'Front-Series 设计工作台主页' }).click();
   await button(page.locator('.wb-dashboard-actions'), '新建项目').click();
