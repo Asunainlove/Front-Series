@@ -51,6 +51,7 @@
     "bench:workbench:persistence": "node scripts/workbench-persistence-bench.mjs",
     "test:workbench:account": "node scripts/workbench-account-e2e.mjs",
     "test:workbench:preview": "node scripts/workbench-preview-e2e.mjs",
+    "test:workbench:storage": "node scripts/workbench-storage-e2e.mjs",
     "test:router:e2e": "node scripts/react-router-e2e.mjs",
     "test:site:production:e2e": "node scripts/site-production-e2e.mjs",
     "lint:workbench": "eslint src/tools/asset-wizard local-git-service scripts/workbench*.mjs scripts/buildWorkspace.mjs scripts/buildWorkspace.test.mjs scripts/soundCompiler.js scripts/generateSounds.test.js scripts/mediaPipeline.test.js scripts/react-router-e2e.mjs src/pages/AssetWizard.jsx --ext js,jsx --max-warnings 0",

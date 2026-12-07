@@ -116,3 +116,4 @@ jobs:
           npm run test:workbench:account
           npm run test:router:e2e
           npm run test:workbench:preview -- dist-workspace
+          npm run test:workbench:storage

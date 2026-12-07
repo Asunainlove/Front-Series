@@ -1,13 +1,17 @@
 import { MAX_DOCUMENT_JSON_BYTES, utf8ByteLength } from './documentCodec.js';
-import { snapshotVersion } from './draftSnapshots.js';
+import { readDraftSummary, summarizeDraft } from './draftSummary.js';
+
+export { summarizeDraft } from './draftSummary.js';
 
 const DB = 'react-bits-design-workbench';
+export const WORKBENCH_DB_VERSION = 3;
+const DRAFT_STORES = ['drafts', 'draftSummaries'];
 let opening;
 
 function database() {
   if (!opening) {
     opening = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB, 2);
+      const request = indexedDB.open(DB, WORKBENCH_DB_VERSION);
       let settled = false;
       const fail = error => {
         if (settled) return;
@@ -15,8 +19,10 @@ function database() {
         reject(error);
       };
       request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains('drafts')) request.result.createObjectStore('drafts');
-        if (!request.result.objectStoreNames.contains('archives')) request.result.createObjectStore('archives');
+        const db = request.result;
+        if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts');
+        if (!db.objectStoreNames.contains('archives')) db.createObjectStore('archives');
+        if (!db.objectStoreNames.contains('draftSummaries')) db.createObjectStore('draftSummaries', { keyPath: 'id' });
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -40,33 +46,30 @@ function database() {
   return opening;
 }
 
-function transactionResult(transaction, request) {
+function transactionResult(transaction, request, label = '草稿写入') {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve(request?.result);
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error || Error('草稿写入中止'));
+    transaction.onerror = () => reject(transaction.error || Error(label + '失败'));
+    transaction.onabort = () => reject(transaction.error || Error(label + '中止'));
   });
 }
 
-export function summarizeDraft(id, value = {}) {
-  const explicitType = typeof value.projectType === 'string' && value.projectType.trim();
-  const start = !explicitType && Array.isArray(value.journal) ? value.journal.find(action => action?.type === 'start') : null;
-  const projectType = explicitType || (typeof start?.projectType === 'string' ? start.projectType : '');
-  return {
-    id,
-    name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : '未命名项目',
-    projectType: projectType.trim().slice(0, 120),
-    schemaVersion: Number.isInteger(value.schemaVersion) && value.schemaVersion >= 1 ? value.schemaVersion : 1,
-    stage: Number.isInteger(value.stage) && value.stage >= 0 ? value.stage : 0,
-    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : snapshotVersion(value),
-    ...(snapshotVersion(value) ? { snapshotVersion: value.snapshotVersion } : {}),
-    deletedAt: Number.isFinite(value.deletedAt) && value.deletedAt > 0 ? value.deletedAt : null
-  };
+function writeDraft(transaction, id, row) {
+  try {
+    const summary = summarizeDraft(id, row);
+    transaction.objectStore('drafts').put(row, id);
+    transaction.objectStore('draftSummaries').put(summary);
+    return summary;
+  } catch {
+    // A synchronous failure after the first put must not commit a draft without its index.
+    transaction.abort();
+    return null;
+  }
 }
 
 export async function putDraft(id, value) {
   const db = await database();
-  const transaction = db.transaction('drafts', 'readwrite');
+  const transaction = db.transaction(DRAFT_STORES, 'readwrite');
   const store = transaction.objectStore('drafts');
   const request = store.get(id);
   let summary;
@@ -74,8 +77,7 @@ export async function putDraft(id, value) {
     const previous = request.result;
     const deletedAt = Object.hasOwn(value, 'deletedAt') ? value.deletedAt : (previous?.deletedAt ?? null);
     const row = { ...value, updatedAt: Date.now(), deletedAt };
-    store.put(row, id);
-    summary = summarizeDraft(id, row);
+    summary = writeDraft(transaction, id, row);
   };
   await transactionResult(transaction);
   return summary;
@@ -83,7 +85,7 @@ export async function putDraft(id, value) {
 
 export async function markDraftDeleted(id, deletedAt = Date.now(), fallback = null) {
   const db = await database();
-  const transaction = db.transaction('drafts', 'readwrite');
+  const transaction = db.transaction(DRAFT_STORES, 'readwrite');
   const store = transaction.objectStore('drafts');
   const request = store.get(id);
   let found = false;
@@ -91,7 +93,8 @@ export async function markDraftDeleted(id, deletedAt = Date.now(), fallback = nu
     const previous = request.result ?? fallback;
     if (!previous) return;
     found = true;
-    store.put({ ...previous, deletedAt: Number.isFinite(deletedAt) && deletedAt > 0 ? deletedAt : null }, id);
+    const row = { ...previous, deletedAt: Number.isFinite(deletedAt) && deletedAt > 0 ? deletedAt : null };
+    writeDraft(transaction, id, row);
   };
   await transactionResult(transaction);
   return found;
@@ -100,25 +103,67 @@ export async function markDraftDeleted(id, deletedAt = Date.now(), fallback = nu
 export async function readDraft(id) {
   const db = await database();
   const transaction = db.transaction('drafts', 'readonly');
-  return transactionResult(transaction, transaction.objectStore('drafts').get(id));
+  return transactionResult(transaction, transaction.objectStore('drafts').get(id), '草稿读取');
+}
+
+async function backfillDraftSummaries(db, missing) {
+  const transaction = db.transaction(DRAFT_STORES, 'readwrite');
+  const drafts = transaction.objectStore('drafts');
+  const summaries = transaction.objectStore('draftSummaries');
+  const finished = transactionResult(transaction);
+  for (const summary of missing) {
+    const current = summaries.get(summary.id);
+    current.onsuccess = () => {
+      // A concurrent save or trash operation writes its own summary in the same transaction.
+      if (readDraftSummary(current.result)) return;
+      const source = drafts.get(summary.id);
+      source.onsuccess = () => {
+        if (source.result === undefined) return;
+        try {
+          summaries.put(summarizeDraft(summary.id, source.result));
+        } catch {
+          transaction.abort();
+        }
+      };
+    };
+  }
+  await finished;
 }
 
 export async function listDrafts() {
   const db = await database();
-  const transaction = db.transaction('drafts', 'readonly');
-  const request = transaction.objectStore('drafts').openCursor();
-  return new Promise((resolve, reject) => {
-    const list = [];
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      list.push(summarizeDraft(cursor.key, cursor.value));
-      cursor.continue();
-    };
-    transaction.oncomplete = () => resolve(list);
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error || Error('草稿读取中止'));
-  });
+  const transaction = db.transaction(DRAFT_STORES, 'readonly');
+  const drafts = transaction.objectStore('drafts');
+  const keys = drafts.getAllKeys();
+  const cached = transaction.objectStore('draftSummaries').getAll();
+  const list = [];
+  const missing = [];
+  cached.onsuccess = () => {
+    const summaries = new Map();
+    for (const value of cached.result) {
+      const summary = readDraftSummary(value);
+      if (summary) summaries.set(summary.id, summary);
+    }
+    // The key request precedes the summary request in this transaction. The full
+    // record is read only if its summary is absent or malformed.
+    for (const [index, id] of keys.result.entries()) {
+      const summary = summaries.get(id);
+      if (summary) {
+        list[index] = summary;
+        continue;
+      }
+      const draft = drafts.get(id);
+      draft.onsuccess = () => {
+        const derived = summarizeDraft(id, draft.result);
+        list[index] = derived;
+        if (typeof id === 'string') missing.push(derived);
+      };
+    }
+  };
+  await transactionResult(transaction, undefined, '草稿读取');
+  // Quota failures in the optional backfill leave the successful read usable.
+  if (missing.length) void backfillDraftSummaries(db, missing).catch(() => {});
+  return list;
 }
 
 export function summarizeArchive(id, value = {}) {

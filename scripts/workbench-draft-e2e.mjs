@@ -131,7 +131,11 @@ export async function verifyPendingNavigation(page) {
     window.holdDraftWrite = true;
     IDBDatabase.prototype.transaction = function (...args) {
       const tx = transaction.apply(this, args);
-      if (args[0] === 'drafts' && args[1] === 'readwrite' && window.holdDraftWrite) {
+      if (
+        (args[0] === 'drafts' || (Array.isArray(args[0]) && args[0].includes('drafts'))) &&
+        args[1] === 'readwrite' &&
+        window.holdDraftWrite
+      ) {
         const hold = () => {
           if (window.holdDraftWrite) tx.objectStore('drafts').get('hold').onsuccess = hold;
         };
@@ -161,7 +165,7 @@ export async function verifyLegacyChoice(page) {
       localStorage.setItem(current, JSON.stringify(local));
       localStorage.removeItem(mirror);
       const db = await new Promise(resolve => {
-        const r = indexedDB.open('react-bits-design-workbench', 2);
+        const r = indexedDB.open('react-bits-design-workbench', 3);
         r.onsuccess = () => resolve(r.result);
       });
       const tx = db.transaction('drafts', 'readwrite');
@@ -251,7 +255,7 @@ export async function verifyTwoTabDraft(page) {
   const rows = await other.evaluate(
     async ids => {
       const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open('react-bits-design-workbench', 2);
+        const request = indexedDB.open('react-bits-design-workbench', 3);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });

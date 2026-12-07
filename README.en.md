@@ -35,7 +35,21 @@ npm run dev
 
 Open the **Local** URL printed in your terminal. The project dashboard (`我的项目`) and example gallery (`装配示例`) confirm the React frontend is running. No API keys, cloud services, or separate asset checkout are required.
 
-For a **production build**, run `npm run build:workspace`, then `npm start` in the same directory. The default URL is `http://127.0.0.1:8787/asset-wizard`; rebuild after source changes. The workbench runs over HTTP. The exported `assembly.html`, described below, is the file you can open directly.
+Run the production build:
+
+```bash
+npm run build:workspace
+npm start
+```
+
+Open **http://127.0.0.1:8787/asset-wizard**. Rebuild after source changes. The workbench needs an HTTP server; an exported `assembly.html` can be opened directly in a browser. The current workbench UI is in Chinese.
+
+| Mode                  | Command                                 | Purpose                                                         |
+| --------------------- | --------------------------------------- | --------------------------------------------------------------- |
+| Develop the workbench | `npm run dev`                           | Render the React frontend with hot updates                      |
+| Run production        | `npm run build:workspace` → `npm start` | Serve the static frontend and optional local APIs at one origin |
+| Preview on a LAN      | `npm run start:lan`                     | View shared previews on a trusted network after building        |
+| Develop adapters      | `npm run dev:catalog`                   | Open the companion catalogue and tools site                     |
 
 ## Try an example
 
@@ -50,7 +64,16 @@ For a **production build**, run `npm run build:workspace`, then `npm start` in t
 | Bind one component and ordered motion layers to a slot  | Named plans. The canvas checks only the most recently saved plan: if any layer cannot preview, it explains why instead of falling back.                                                                 |
 | Close, reopen, or hand off a project                    | A replayable edit history. Undo, recovery, and export work without an account; a second tab cannot overwrite or trash an actively edited draft, and must cancel or explicitly open an independent copy. |
 
+## Workbench in action
+
+<p align="center">
+  <a href="docs/workbench-gallery/controls-preferences-desktop.png"><img src="docs/workbench-gallery/controls-preferences-desktop.png" width="68%" alt="Desktop interaction console with touch preferences" /></a>
+  <a href="docs/workbench-gallery/controls-preferences-phone.png"><img src="docs/workbench-gallery/controls-preferences-phone.png" width="27%" alt="Touch preferences from the same project on a phone" /></a>
+</p>
+
 [Component gallery](docs/workbench-gallery/component-gallery-overview.webp) · [Desktop assembly](docs/workbench-gallery/controls-preferences-desktop.png) · [Phone canvas](docs/workbench-gallery/project-canvas-phone.png) · [Read-only mobile preview](docs/workbench-gallery/shared-preview-phone.png)
+
+Desktop and phone share the component binding and retain their own layouts. These captures show the running workbench; select an image to inspect it.
 
 ## Exports and handoff
 
@@ -60,6 +83,19 @@ For a **production build**, run `npm run build:workspace`, then `npm start` in t
 | A reviewer        | `assembly.html` | Open the static snapshot directly in a browser. Layout responds to viewport width; forms do not submit and external assets show installation details. |
 | An implementer    | `AI-BRIEF.md`   | Review the current binding or placeholder reason per slot, plus the independent asset and installation list.                                          |
 | A React developer | `workbench.zip` | Contains the project JSON, asset and layout manifests, provenance, licenses, and a standalone `app/` source tree.                                     |
+
+```text
+workbench.zip
+├── project.json                  # Re-importable project and history
+├── component-library/manifest.json
+├── animation-library/manifest.json
+├── layout-library/layout.json    # Pages, slots, and three breakpoints
+├── assembly/                     # Explicit binding plans
+├── app/                          # Standalone React app source
+├── AI-BRIEF.md
+├── ASSETS.md
+└── LICENSES.md
+```
 
 From the extracted `app` directory:
 
@@ -73,6 +109,7 @@ The exported app requires Node.js 22.12.0 or newer. It installs the selected ups
 
 ## Architecture and verification
 
+- **Draft list**: the shelf reads a separate summary index; opening a project loads its full history. Saving, deleting, and restoring update both records together. Older drafts are indexed on demand.
 - **Loading**: the dashboard does not fetch the full editor. The candidate UI loads at the asset stage and the canvas at the layout stage. Exporting a JSON backup does not depend on either module.
 - **Build output**: the standalone build includes workbench previews, covers, and sample images, not the companion tools site or full registry. The dashboard, canvas, account panel, and export code are split into on-demand chunks.
 - **Draft recovery and concurrent editing**: snapshots and project archives share a save revision. Where supported, a browser lock protects an existing draft from before its read through the final pending write. A second tab must cancel or explicitly open an independent copy. Deleting a locked draft is rejected, and deletion fails closed when browser locks are unavailable; conflicting legacy snapshots are both preserved for you to choose. If both stores fail, keep the editor open and download the full JSON history. Keep another backup before clearing browser data.
@@ -84,6 +121,7 @@ The exported app requires Node.js 22.12.0 or newer. It installs the selected ups
 | Local Git history, SQLite service, and read-only sharing                 | `npm run test:local-git-service` and `npm run test:workspace-service`              |
 | Production UI, responsive canvas, offline backups, and download replay   | `npm run build:workspace`, then `npm run test:workbench:preview -- dist-workspace` |
 | Authored content and search navigation in a React app built from its ZIP | `npm run test:workbench:export`                                                    |
+| Legacy database upgrades, summary repair, and save rollback              | `npm run test:workbench:storage`                                                   |
 | Code and documentation                                                   | `npm run lint`, `npm run format:check`, and `npm run docs:check`                   |
 
 Browser checks require Chrome or Chromium; set `WORKBENCH_CHROME` to select an executable. See the [CI workflow](.github/workflows/ci.yml) for the full check list and the [architecture guide](ARCHITECTURE.md#english) for module and service boundaries.

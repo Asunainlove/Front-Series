@@ -17,10 +17,18 @@ const api = createWorkspaceServer({ store });
 const id = 'wb-01234567-89ab-cdef-0123-456789abcdef';
 const email = 'owner@example.test';
 const password = 'workspace-test-password';
-const design = name => ({ schemaVersion: 2, name, stage: 4, journal: [
-  { type: 'start', name, projectType: '作品集' }, { type: 'continue', skip: true }, { type: 'continue', skip: true },
-  { type: 'addPage', id: 'id-test-page', name: '首页' }, { type: 'continue' }
-] });
+const design = name => ({
+  schemaVersion: 2,
+  name,
+  stage: 4,
+  journal: [
+    { type: 'start', name, projectType: '作品集' },
+    { type: 'continue', skip: true },
+    { type: 'continue', skip: true },
+    { type: 'addPage', id: 'id-test-page', name: '首页' },
+    { type: 'continue' }
+  ]
+});
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const openPanel = async page => {
   await button(page, '账号与云端').click();
@@ -39,16 +47,25 @@ let browser;
 try {
   await new Promise((resolve, reject) => api.once('error', reject).listen(0, '127.0.0.1', resolve));
   site = await preview({
-    configFile: false, root, logLevel: 'error', build: { outDir },
-    preview: { host: '127.0.0.1', port: 0, proxy: {
-      '/api/workspace': { target: `http://127.0.0.1:${api.address().port}`, changeOrigin: false }
-    } }
+    configFile: false,
+    root,
+    logLevel: 'error',
+    build: { outDir },
+    preview: {
+      host: '127.0.0.1',
+      port: 0,
+      proxy: {
+        '/api/workspace': { target: `http://127.0.0.1:${api.address().port}`, changeOrigin: false }
+      }
+    }
   });
   const origin = `http://127.0.0.1:${site.httpServer.address().port}`;
-  const executablePath = process.env.WORKBENCH_CHROME || [
-    path.join(process.env.ProgramFiles || '', 'Google/Chrome/Application/chrome.exe'),
-    path.join(process.env['ProgramFiles(x86)'] || '', 'Microsoft/Edge/Application/msedge.exe')
-  ].find(existsSync);
+  const executablePath =
+    process.env.WORKBENCH_CHROME ||
+    [
+      path.join(process.env.ProgramFiles || '', 'Google/Chrome/Application/chrome.exe'),
+      path.join(process.env['ProgramFiles(x86)'] || '', 'Microsoft/Edge/Application/msedge.exe')
+    ].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   const context = await browser.newContext({ baseURL: origin });
   const device = await browser.newContext({ baseURL: origin });
@@ -66,24 +83,35 @@ try {
   const errors = [];
   const writes = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('request', r => { if (r.method() === 'PUT') writes.push(r.url()); });
+  page.on('request', r => {
+    if (r.method() === 'PUT') writes.push(r.url());
+  });
   await page.goto('/asset-wizard');
   await page.getByRole('heading', { name: '我的项目' }).waitFor();
   // This draft exists only in IndexedDB, and is not the current editor or the localStorage draft.
-  await page.evaluate(async ({ id, draft }) => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('react-bits-design-workbench', 2);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const tx = db.transaction('drafts', 'readwrite');
-    tx.objectStore('drafts').put({ ...draft, workspaceId: id, updatedAt: Date.now() }, id);
-    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error); });
-    db.close();
-  }, { id, draft: design('本地草稿') });
+  await page.evaluate(
+    async ({ id, draft }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('react-bits-design-workbench', 3);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').put({ ...draft, workspaceId: id, updatedAt: Date.now() }, id);
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    },
+    { id, draft: design('本地草稿') }
+  );
   let dialog = await openPanel(page);
   await chooseCloud(page, dialog, false);
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('front-series:revision:'))), false);
+  assert.equal(
+    await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('front-series:revision:'))),
+    false
+  );
   await page.reload();
   await page.locator('.wb-project-open').filter({ hasText: '本地草稿' }).click();
   dialog = await openPanel(page);
@@ -122,7 +150,9 @@ try {
       const res = await fetchOriginal(...args);
       if (!String(args[0]).endsWith('/api/workspace/info')) return res;
       const data = await res.json();
-      await new Promise(resolve => { window.releaseOldAccountInfo = resolve; });
+      await new Promise(resolve => {
+        window.releaseOldAccountInfo = resolve;
+      });
       return Response.json(data);
     };
   });
@@ -146,7 +176,9 @@ try {
   assert.equal(await dialog.getByLabel('只读分享链接').count(), 0);
   assert.equal(await dialog.locator('.fs-cloud-item').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS local draft confirmation and cancellation, pinned CAS on reload, tokenless revoke, cross-tab account isolation and late response');
+  console.log(
+    'PASS local draft confirmation and cancellation, pinned CAS on reload, tokenless revoke, cross-tab account isolation and late response'
+  );
 } finally {
   await browser?.close();
   if (site) await close(site.httpServer);

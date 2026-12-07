@@ -46,6 +46,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 - `undoWindow.js` keeps at most 16 transient recent states for topology-preserving edits only when the topology is small and the estimated state footprint is at most 512 KiB. The journal remains the persisted/exported source of truth; structural edits and large states use full replay.
 - `draftOwnership.js` holds a per-project browser lock from before reading a draft through editor cleanup and the final pending write. A competing tab must cancel or open a new ID; deleting a locked draft is rejected, and deletion also fails closed when lock support is unavailable. Environments without lock support never silently write to an existing ID. `loadLocalDraft.js` handles legacy snapshot selection separately.
 - Dashboard cloud opens carry the fetched revision into the new editor session. A save uses that exact base revision and the service's compare-and-swap check; editor acknowledgements update the live session even when browser storage is unavailable.
+- `storage.js` opens IndexedDB version 3 and adds a separate `draftSummaries` store without changing existing draft/archive records during upgrade. Save, trash, and restore write a draft and its summary in one transaction. Listing reads summary rows and draft keys, fetching full records only for missing or malformed summaries. Backfill is best effort, rechecks the current row inside its write transaction, and never replaces a valid concurrent summary. Version-change handlers close old connections; an older tab that blocks an upgrade must be closed or reloaded. `draftSummary.js` owns the display metadata and validation.
 - `useDraftAutosave.js` stamps each edit once for both stores. `draftSnapshots.js` keeps unconfirmed writes under per-project localStorage keys; only an acknowledged IndexedDB write may rotate the shared mirror. `draftShelf.js` merges the two sources without replaying the editor. Opening an already mirrored version does not write it again. Cloud sync is a separate, explicit action.
 - The model keeps candidate loading state, saved component/motion assets, page slots, per-device layouts, and binding plans as separate data. Editing geometry does not mutate asset props or bindings.
 - `documentCodec.js` limits the final UTF-8 JSON to 16 MB and the expanded journal to 64 MB and 50,000 actions. Long journals are serialized once before compression to avoid an extra full-document copy. A compressible journal may cross the file limit in memory, but every file must still fit on the wire. Migration checks that its rewritten history can be saved. Cloud sync compares the decoded document, not its gzip bytes, and keeps its separate request limit.
@@ -75,6 +76,8 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 | Browser flows and responsive preview                   | `npm run test:workbench:e2e`, `npm run test:workbench:preview -- dist-workspace`, and account/router E2E scripts |
 
 Browser end-to-end checks need local Chromium/Chrome; set `WORKBENCH_CHROME` if automatic discovery does not find it. A configured GitHub Actions workflow runs the non-interactive checks and both builds on branch pushes and pull requests.
+
+The IndexedDB migration, index repair, concurrent writes, and atomic rollback checks run in a disposable Chromium context with `npm run test:workbench:storage`.
 
 ### Performance checks
 
@@ -132,6 +135,7 @@ flowchart LR
 - `undoWindow.js` 仅为不改变页面、槽位或资产结构且拓扑较小的编辑保留最多 16 个临时近期状态，并要求状态体积估算不超过 512 KiB；journal 仍是唯一持久化和导出的事实来源。结构性修改及大型状态继续完整重放。
 - `draftOwnership.js` 在读取原稿之前获取项目级浏览器锁，并持有到编辑器关闭和最后一次写入结束。其他标签页必须取消或使用新 ID 创建副本；编辑期间会拒绝移入已删除。不支持浏览器锁时，删除也会失败关闭，且不会静默覆盖已有 ID。`loadLocalDraft.js` 独立处理旧快照的选择。
 - 从项目首页打开云端稿时，把服务端返回的确切修订号传入新编辑器会话。保存基于该版本并通过服务端 compare-and-swap 校验；即使浏览器存储不可用，当前编辑器仍保留并更新修订号。
+- `storage.js` 使用 IndexedDB 版本 3，升级时只新增独立的 `draftSummaries` 表，不改写已有草稿和原始版本。保存、移入已删除和恢复在同一事务内更新草稿与摘要。列表读取摘要和草稿键，仅为缺失或损坏的摘要读取全文。后台补建失败不影响列表；补建会在写事务内复核最新记录，不覆盖并发保存的有效摘要。版本变化时关闭旧连接；若旧标签页阻止升级，需要关闭或刷新该页。`draftSummary.js` 集中维护展示元数据与校验。
 - `useDraftAutosave.js` 为两份草稿赋予同一保存版本。`draftSnapshots.js` 按项目保留 localStorage 快照，只有 IndexedDB 确认归档后才轮换共享镜像。`draftShelf.js` 合并列表，不重放编辑历史；打开两份一致的草稿不会重新写盘。云端同步仍需显式操作。
 - `documentCodec.js` 限制最终 UTF-8 JSON 为 16 MB，展开的历史为 64 MB、50,000 次操作。长历史在压缩前只序列化一次，避免额外复制整份文档。可压缩的历史在内存中可以超过文件上限，写出和读入的文件仍然受限。迁移会检查改写后的历史能否再次保存；云端同步比较解压后的内容，并保留独立的请求上限。
 - 模型将候选加载状态、已保存组件/动效资产、页面槽位、各断点布局和绑定方案分开保存。调整几何位置不会修改素材 props 或绑定。
@@ -161,6 +165,8 @@ flowchart LR
 | 浏览器流程及响应式预览                         | `npm run test:workbench:e2e`、`npm run test:workbench:preview -- dist-workspace`，以及账号/路由 E2E 脚本 |
 
 浏览器端到端检查需要本地 Chromium/Chrome；若未能自动发现，可设置 `WORKBENCH_CHROME`。GitHub Actions 分两个 job 运行：先做文档/链接/安全/lint/单测和两个构建，再在独立 Chrome job 中重建工作台并执行工作台、账号分享、路由与生产预览 E2E。
+
+通过 `npm run test:workbench:storage` 在隔离 Chromium 上下文中验证 IndexedDB 迁移、索引修复、并发写入与事务回滚。
 
 ### 性能检查
 

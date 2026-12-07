@@ -35,7 +35,21 @@ npm run dev
 
 打开终端打印的 **Local** 地址。看到「我的项目」和「装配示例」就表示 React 前端已正常渲染。不需要 API 密钥、云服务或额外克隆素材仓库。
 
-要运行**生产版**，在同一目录执行 `npm run build:workspace`，再运行 `npm start`。默认入口是 `http://127.0.0.1:8787/asset-wizard`，修改源码后需要重新构建。工作台通过 HTTP 运行；下文导出的 `assembly.html` 才是可以双击打开的文件。
+运行生产版：
+
+```bash
+npm run build:workspace
+npm start
+```
+
+打开 **http://127.0.0.1:8787/asset-wizard**。修改源码后重新构建；工作台需要 HTTP 服务。导出的 `assembly.html` 可以直接在浏览器打开。
+
+| 运行方式     | 命令                                    | 用途                               |
+| ------------ | --------------------------------------- | ---------------------------------- |
+| 开发工作台   | `npm run dev`                           | 源码热更新，直接渲染 React 前端    |
+| 生产工作台   | `npm run build:workspace` → `npm start` | 静态前端与可选本地服务使用同一地址 |
+| 局域网预览   | `npm run start:lan`                     | 在可信网络查看分享预览，需先构建   |
+| 组件适配开发 | `npm run dev:catalog`                   | 打开配套目录与工具站               |
 
 ## 从一个示例开始
 
@@ -50,7 +64,16 @@ npm run dev
 | 把一个组件和有序动效绑定到槽位   | 多个命名方案。画布只检查最新保存的方案；任意一层无法预览时说明原因，不回退旧方案。                                                     |
 | 关闭、重开或移交项目             | 可回放的编辑历史。没有账号也能撤销、恢复和导出；另一标签页编辑时不能覆盖；无法确认其他标签页状态时也会禁止删除，打开时可选择独立副本。 |
 
+## 界面预览
+
+<p align="center">
+  <a href="docs/workbench-gallery/controls-preferences-desktop.png"><img src="docs/workbench-gallery/controls-preferences-desktop.png" width="68%" alt="桌面交互控制台：触控偏好页面" /></a>
+  <a href="docs/workbench-gallery/controls-preferences-phone.png"><img src="docs/workbench-gallery/controls-preferences-phone.png" width="27%" alt="同一项目在手机上的触控偏好页面" /></a>
+</p>
+
 [组件画廊](docs/workbench-gallery/component-gallery-overview.webp) · [桌面装配](docs/workbench-gallery/controls-preferences-desktop.png) · [手机画布](docs/workbench-gallery/project-canvas-phone.png) · [只读分享预览](docs/workbench-gallery/shared-preview-phone.png)
+
+桌面与手机使用同一组件绑定，各自保留布局。图片来自实际运行的工作台；点击可查看原图。
 
 ## 导出与交接
 
@@ -60,6 +83,19 @@ npm run dev
 | 评审者       | `assembly.html` | 浏览器直接打开静态快照，按窗口宽度切换布局；表单不提交，外部组件标出安装信息。 |
 | 实施者       | `AI-BRIEF.md`   | 查看每页当前绑定与占位原因，以及独立的素材和安装清单。                         |
 | React 开发者 | `workbench.zip` | 包含以上项目 JSON、资产与布局清单、来源许可和独立的 `app/` 源码。              |
+
+```text
+workbench.zip
+├── project.json                  # 可再次导入的项目与历史
+├── component-library/manifest.json
+├── animation-library/manifest.json
+├── layout-library/layout.json    # 页面、槽位与三个断点
+├── assembly/                     # 显式绑定方案
+├── app/                          # 独立 React 应用源码
+├── AI-BRIEF.md
+├── ASSETS.md
+└── LICENSES.md
+```
 
 在解压后的 `app` 目录运行：
 
@@ -73,6 +109,7 @@ npm run dev
 
 ## 架构与验证
 
+- **草稿列表**：列表优先读取独立摘要，打开项目时再加载完整历史。保存、删除和恢复会同时更新草稿及摘要；旧草稿按需建立索引。
 - **加载边界**：项目列表不加载完整编辑器。进入素材阶段才加载候选界面，进入布局阶段才加载画布；当前项目的 JSON 备份不依赖这些模块。
 - **构建边界**：独立构建只打包工作台使用的预览、封面和示例图，不复制配套工具站及完整 registry；首页、画布、账号面板和导出模块按需要分块加载。
 - **草稿恢复与并发编辑**：快照与项目库共用保存版本；有条件时用浏览器锁从读取到最后一次写入串行保护同一草稿。另一标签页须取消或明确选择独立副本；持有锁时拒绝删除编辑中的草稿，不支持锁的环境则拒绝删除以避免竞态。旧快照无法判断先后时会保留双方并让你选择。两侧都不可写时，请保持标签页打开并下载含历史的完整 JSON。清除浏览器数据前，请另存一份。
@@ -84,6 +121,7 @@ npm run dev
 | 本机 Git 历史、SQLite 服务与只读分享           | `npm run test:local-git-service`、`npm run test:workspace-service`                  |
 | 生产前端、响应式画布、离线备份与下载回放       | `npm run build:workspace` 后运行 `npm run test:workbench:preview -- dist-workspace` |
 | 从 ZIP 构建 React 应用，核对作者内容与搜索导航 | `npm run test:workbench:export`                                                     |
+| 旧版数据库升级、摘要修复与保存回滚             | `npm run test:workbench:storage`                                                    |
 | 代码与文档                                     | `npm run lint`、`npm run format:check`、`npm run docs:check`                        |
 
 浏览器验收需要 Chrome 或 Chromium，可通过 `WORKBENCH_CHROME` 指定路径。完整检查清单见 [CI 配置](.github/workflows/ci.yml)，模块图和服务边界见[架构说明](ARCHITECTURE.md#简体中文)。

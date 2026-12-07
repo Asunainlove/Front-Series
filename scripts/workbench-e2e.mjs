@@ -67,7 +67,7 @@ async function verifySavedAssetPagination(browser, url, log) {
     await page.evaluate(
       ({ id, value }) =>
         new Promise((resolve, reject) => {
-          const request = indexedDB.open('react-bits-design-workbench', 2);
+          const request = indexedDB.open('react-bits-design-workbench', 3);
           request.onupgradeneeded = () => {
             const database = request.result;
             if (!database.objectStoreNames.contains('drafts')) database.createObjectStore('drafts');

@@ -21,6 +21,9 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- Project lists read lightweight draft summaries instead of deserializing every edit history. IndexedDB upgrades retain existing drafts; summary repair is best effort, and save/trash/restore updates are atomic.
+- The bilingual README includes desktop and phone captures, explicit development and production commands, export package contents, and links to reproducible checks.
+
 - Restricted browser storage no longer blanks the companion component index or its workbench route. Star widgets ignore malformed cache entries and share a single pending request; if no count is available they show a dash, not an invented number.
 - The workbench sorts project summaries once per shelf refresh and unmounts project cards while browsing examples. Whitespace-only searches keep the empty-library create action available.
 - Cold-route budgets now include the standalone dashboard, not only the companion site. The catalogue home no longer fetches its hidden announcement, and a malformed cached animation quality setting cannot blank the page.
