@@ -262,7 +262,13 @@ const Navbar = ({ showDocs }) => {
             {isLightTheme ? <LuMoon size={16} /> : <LuSun size={16} />}
           </button>
 
-          <a className="ln-navbar-github" href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          <a
+            className="ln-navbar-github"
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={stars === '—' ? 'React Bits on GitHub' : `React Bits on GitHub, ${formattedStars} stars`}
+          >
             <FaGithub size={16} />
             <span>{formattedStars}</span>
           </a>

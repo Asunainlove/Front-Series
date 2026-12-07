@@ -21,16 +21,19 @@ const formatNumber = num => {
 
 export const getStarsCount = async () => {
   try {
-    const response = await fetch('https://api.github.com/repos/DavidHDev/react-bits');
+    const response = await fetch('https://api.github.com/repos/DavidHDev/react-bits', {
+      signal: AbortSignal.timeout?.(5000)
+    });
+    if (!response.ok) return null;
     const data = await response.json();
 
-    if (typeof data.stargazers_count !== 'number') {
+    if (!Number.isSafeInteger(data?.stargazers_count) || data.stargazers_count < 0) {
       return null;
     }
 
     return String(formatNumber(data.stargazers_count)).toUpperCase();
-  } catch (error) {
-    console.error('Error fetching stargazers count:', error);
+  } catch {
+    // This optional badge must not interrupt offline or rate-limited catalogue use.
     return null;
   }
 };

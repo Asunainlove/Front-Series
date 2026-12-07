@@ -1,20 +1,21 @@
 import { createContext, useEffect, useState, useCallback } from 'react';
+import { readPreference, writePreference } from '../../../utils/optionalPreferences.js';
 
 const InstallationContext = createContext();
 
 export const InstallationProvider = ({ children }) => {
-  const [installMode, setInstallMode] = useState(() => localStorage.getItem('rb_install_mode') || 'manual');
-  const [cliTool, setCliTool] = useState(() => localStorage.getItem('rb_cli_tool') || 'shadcn');
-  const [packageManager, setPackageManager] = useState(() => localStorage.getItem('rb_pkg_manager') || 'npm');
+  const [installMode, setInstallMode] = useState(() => readPreference('rb_install_mode') || 'manual');
+  const [cliTool, setCliTool] = useState(() => readPreference('rb_cli_tool') || 'shadcn');
+  const [packageManager, setPackageManager] = useState(() => readPreference('rb_pkg_manager') || 'npm');
 
   useEffect(() => {
-    localStorage.setItem('rb_install_mode', installMode);
+    writePreference('rb_install_mode', installMode);
   }, [installMode]);
   useEffect(() => {
-    localStorage.setItem('rb_cli_tool', cliTool);
+    writePreference('rb_cli_tool', cliTool);
   }, [cliTool]);
   useEffect(() => {
-    localStorage.setItem('rb_pkg_manager', packageManager);
+    writePreference('rb_pkg_manager', packageManager);
   }, [packageManager]);
 
   const value = {

@@ -1,62 +1,56 @@
-import { useState } from 'react';
-import { useSingleEffect } from 'react-haiku';
+import { useEffect, useState } from 'react';
+import { readPreference, writePreference } from '../utils/optionalPreferences.js';
 import { getStarsCount } from '../utils/utils';
 
 const CACHE_KEY = 'github_stars_cache';
 const CACHE_DURATION = 24 * 60 * 60 * 1000;
-const DEFAULT_STARS = 43500;
+let pending;
+
+function readStars() {
+  try {
+    const cached = JSON.parse(readPreference(CACHE_KEY));
+    const count = cached?.count;
+    if (
+      (Number.isSafeInteger(count) && count >= 0) ||
+      (typeof count === 'string' && /^\d+(?:\.\d+)?[KMBT]?$/i.test(count))
+    )
+      return cached;
+  } catch {
+    // A malformed legacy cache is a miss, not a reason to retry the same parse.
+  }
+  return null;
+}
+
+function refreshStars() {
+  pending ??= getStarsCount()
+    .then(count => {
+      if (count !== null) writePreference(CACHE_KEY, JSON.stringify({ count, timestamp: Date.now() }));
+      return count;
+    })
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}
 
 export const useStars = () => {
-  const [stars, setStars] = useState(DEFAULT_STARS);
-
-  useSingleEffect(() => {
-    const fetchStars = async () => {
-      try {
-        const cachedData = localStorage.getItem(CACHE_KEY);
-
-        if (cachedData) {
-          const { count, timestamp } = JSON.parse(cachedData);
-          const now = Date.now();
-
-          if (now - timestamp < CACHE_DURATION && count && count !== 'NAN') {
-            setStars(count);
-            return;
-          }
-        }
-
-        const count = await getStarsCount();
-
-        // Only update if we got a valid count
-        if (count && count !== 'NAN') {
-          localStorage.setItem(
-            CACHE_KEY,
-            JSON.stringify({
-              count,
-              timestamp: Date.now()
-            })
-          );
-
-          setStars(count);
-        }
-      } catch (error) {
-        console.error('Error fetching stars:', error);
-
-        const cachedData = localStorage.getItem(CACHE_KEY);
-        if (cachedData) {
-          const { count } = JSON.parse(cachedData);
-          if (count && count !== 'NAN') {
-            setStars(count);
-          } else {
-            setStars(DEFAULT_STARS);
-          }
-        } else {
-          setStars(DEFAULT_STARS);
-        }
+  const [stars, setStars] = useState('—');
+  useEffect(() => {
+    const cached = readStars();
+    if (cached) {
+      setStars(cached.count);
+      if (Number.isFinite(cached.timestamp)) {
+        const age = Date.now() - cached.timestamp;
+        if (age >= 0 && age < CACHE_DURATION) return;
       }
+    }
+    let mounted = true;
+    void refreshStars().then(count => {
+      if (mounted && count !== null) setStars(count);
+    });
+    return () => {
+      mounted = false;
     };
-
-    fetchStars();
   }, []);
-
   return stars;
 };

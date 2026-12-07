@@ -1,24 +1,20 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useState, useEffect, useCallback } from 'react';
+import { readPreference, writePreference } from '../../../utils/optionalPreferences.js';
 
 export const OptionsContext = createContext();
 
 export function OptionsProvider({ children }) {
-  const [languagePreset, setLanguagePreset] = useState('JS'); // 'JS' | 'TS'
-  const [stylePreset, setStylePreset] = useState('CSS'); // 'CSS' | 'TW'
+  const [languagePreset, setLanguagePreset] = useState(() =>
+    readPreference('preferredLanguage') === 'TS' ? 'TS' : 'JS'
+  );
+  const [stylePreset, setStylePreset] = useState(() => (readPreference('preferredStyle') === 'TW' ? 'TW' : 'CSS'));
 
   useEffect(() => {
-    const storedLang = localStorage.getItem('preferredLanguage');
-    const storedStyle = localStorage.getItem('preferredStyle');
-    if (storedLang === 'JS' || storedLang === 'TS') setLanguagePreset(storedLang);
-    if (storedStyle === 'CSS' || storedStyle === 'TW') setStylePreset(storedStyle);
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('preferredLanguage', languagePreset);
+    writePreference('preferredLanguage', languagePreset);
   }, [languagePreset]);
   useEffect(() => {
-    localStorage.setItem('preferredStyle', stylePreset);
+    writePreference('preferredStyle', stylePreset);
   }, [stylePreset]);
 
   const toggleLanguage = useCallback(() => {
