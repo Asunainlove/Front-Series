@@ -47,7 +47,7 @@ function AppContent() {
   usePrefetchOnIntent(PREFETCH_RULES);
   const { pathname } = useLocation();
   const landing = pathname === '/';
-  const workbench = pathname.replace(/\/$/,'') === '/asset-wizard';
+  const workbench = pathname.replace(/\/$/, '') === '/asset-wizard';
   const routes = (
     <Routes>
       <Route exact path="/" element={<LandingPage />} />
@@ -70,7 +70,7 @@ function AppContent() {
       <Providers>
         <Suspense fallback={null}>{landing || workbench ? routes : <ChakraScope>{routes}</ChakraScope>}</Suspense>
         <Suspense fallback={null}>
-          {!workbench && <AnnouncementModal />}
+          {!landing && !workbench && <AnnouncementModal />}
         </Suspense>
       </Providers>
     </>

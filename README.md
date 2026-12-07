@@ -88,7 +88,7 @@ npm run dev
 
 浏览器验收需要 Chrome 或 Chromium，可通过 `WORKBENCH_CHROME` 指定路径。完整检查清单见 [CI 配置](.github/workflows/ci.yml)，模块图和服务边界见[架构说明](ARCHITECTURE.md#简体中文)。
 
-`npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时；`npm run bench:workbench:undo` 对比完整历史重放与有界撤销窗口；`npm run bench:workbench:persistence` 测量 12,002 与 26,002 条操作历史的序列化、压缩及自动保存耗时。基准在同一进程内多次运行并报告中位数；撤销缓存最多保留 16 个近期状态，并仅对估算不超过 512 KiB 的小型状态启用，不等同于所有设备上的性能承诺。
+独立工作台首页的首屏 JavaScript 预算为 **128 KiB**。CI 启动生产构建，等「我的项目」界面就绪，再统计首次访问时实际下载的同源脚本；配套目录站单独计量。见[性能检查与复现命令](ARCHITECTURE.md#性能检查)。
 
 ## 来源与许可
 

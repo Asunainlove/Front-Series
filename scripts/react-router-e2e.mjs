@@ -39,10 +39,15 @@ try {
   );
   const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
 
+  // An invalid cached quality tier must not leave the live catalogue root blank.
+  await page.addInitScript(() => {
+    if (location.pathname === '/') sessionStorage.setItem('rb-landing-quality', '1.5');
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.mouse.move(1430, 890);
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  await page.locator('.lh-title').waitFor();
+  await page.locator('.landing-wrapper:not([inert]) .lh-title').waitFor();
+  assert.match(await page.evaluate(() => sessionStorage.getItem('rb-landing-quality')), /^\d+$/, 'repairs the cached tier');
   assert.deepEqual(workbenchRequests, [], 'the landing route does not request workbench modules');
 
   await page.goto(`${origin}/asset-wizard`, { waitUntil: 'domcontentloaded' });

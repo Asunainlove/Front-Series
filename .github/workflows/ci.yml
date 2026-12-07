@@ -75,10 +75,10 @@ jobs:
         with:
           install-dependencies: true
 
-      - name: Check production route chunk boundaries
+      - name: Check catalogue routes and the standalone workbench entry
         env:
           WORKBENCH_CHROME: ${{ steps.production_chrome.outputs.chrome-path }}
-        run: npm run test:site:production:e2e -- dist
+        run: npm run test:site:production:e2e -- dist dist-workspace
 
   browser-acceptance:
     name: Browser acceptance

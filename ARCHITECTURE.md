@@ -75,6 +75,18 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 
 Browser end-to-end checks need local Chromium/Chrome; set `WORKBENCH_CHROME` if automatic discovery does not find it. A configured GitHub Actions workflow runs the non-interactive checks and both builds on branch pushes and pull requests.
 
+### Performance checks
+
+```bash
+npm run build:workspace
+npm run build
+npm run test:site:production:e2e -- dist dist-workspace
+```
+
+Each route opens in a fresh browser context with no user input. The test waits for live controls, not just static HTML, and compares script requests with browser resource timings. Limits apply to encoded response bodies, not CSS, images, total page weight, or load time. The standalone dashboard (`/`) gets 128 KiB; the companion catalogue (`/` and `/asset-wizard`) gets 256 KiB per route. Texture Lab and Lanyard must still load their own modules on direct visits.
+
+`npm run bench:workbench:export` times React source, static HTML, and brief generation for 1,000 slots reusing one saved asset. `npm run bench:workbench:undo` compares complete history replay with the bounded undo window. `npm run bench:workbench:persistence` measures serialization, compression, and autosave for 12,002- and 26,002-action histories. Benchmarks report repeated-run medians in one process. The undo cache retains at most 16 recent states and is enabled only when the estimated state footprint is at most 512 KiB; these figures are not universal device-performance guarantees.
+
 ---
 
 <a id="简体中文"></a>
@@ -147,3 +159,15 @@ flowchart LR
 | 浏览器流程及响应式预览                         | `npm run test:workbench:e2e`、`npm run test:workbench:preview -- dist-workspace`，以及账号/路由 E2E 脚本 |
 
 浏览器端到端检查需要本地 Chromium/Chrome；若未能自动发现，可设置 `WORKBENCH_CHROME`。GitHub Actions 分两个 job 运行：先做文档/链接/安全/lint/单测和两个构建，再在独立 Chrome job 中重建工作台并执行工作台、账号分享、路由与生产预览 E2E。
+
+### 性能检查
+
+```bash
+npm run build:workspace
+npm run build
+npm run test:site:production:e2e -- dist dist-workspace
+```
+
+每条路由使用新的浏览器上下文，不模拟用户输入。验收等待真实控件出现，而不是只等静态 HTML，并把浏览器的资源计时记录与脚本请求逐一核对。预算按编码后的响应体计算，不含 CSS、图片，也不是整页体积或加载耗时。独立工作台 `/` 上限为 128 KiB；配套目录站 `/` 与 `/asset-wizard` 各为 256 KiB。直接访问 Texture Lab 和 Lanyard 则应加载各自的模块。
+
+`npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时；`npm run bench:workbench:undo` 对比完整历史重放与有界撤销窗口；`npm run bench:workbench:persistence` 测量 12,002 与 26,002 条操作历史的序列化、压缩及自动保存耗时。基准在同一进程内多次运行并报告中位数；撤销缓存最多保留 16 个近期状态，并仅对估算不超过 512 KiB 的小型状态启用，不等同于所有设备上的性能承诺。

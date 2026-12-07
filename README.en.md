@@ -88,7 +88,7 @@ The exported app requires Node.js 22.12.0 or newer. It installs the selected ups
 
 Browser checks require Chrome or Chromium; set `WORKBENCH_CHROME` to select an executable. See the [CI workflow](.github/workflows/ci.yml) for the full check list and the [architecture guide](ARCHITECTURE.md#english) for module and service boundaries.
 
-`npm run bench:workbench:export` times React source, static HTML, and brief generation for 1,000 slots reusing one saved asset. `npm run bench:workbench:undo` compares complete history replay with the bounded undo window. `npm run bench:workbench:persistence` measures serialization, compression, and autosave for 12,002- and 26,002-action histories. Benchmarks report repeated-run medians in one process. The undo cache retains at most 16 recent states and is enabled only when the estimated state footprint is at most 512 KiB; these figures are not universal device-performance guarantees.
+The standalone dashboard has a **128 KiB** initial JavaScript budget. CI serves the production build and counts same-origin scripts on a cold visit once the project dashboard is ready. The companion catalogue is measured separately. See [performance checks and commands](ARCHITECTURE.md#performance-checks).
 
 ## Attribution and licensing
 

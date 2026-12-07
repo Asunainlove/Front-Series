@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useLocation } from 'react-router-dom';
 import { LuX, LuVolume2, LuVolumeX } from 'react-icons/lu';
 import { FiArrowRight } from 'react-icons/fi';
 import { PRO_NEW_COUNTS } from '../../../constants/Pro';
@@ -15,13 +14,12 @@ const PROMO_VIDEO = 'https://cdn.reactbits.dev/NOVEMBER_UPDATE.mp4';
 const DISABLED = false;
 
 const AnnouncementModal = () => {
-  const location = useLocation();
-  const isLandingPage = location.pathname === '/';
   const [isVisible, setIsVisible] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const modalRef = useRef(null);
   const previouslyFocusedElement = useRef(null);
+  const dismissTimer = useRef(null);
 
   useEffect(() => {
     let hasSeenModal = false;
@@ -29,7 +27,7 @@ const AnnouncementModal = () => {
       hasSeenModal = Boolean(localStorage.getItem(STORAGE_KEY));
     } catch {}
 
-    if (hasSeenModal || DISABLED || isLandingPage) return;
+    if (hasSeenModal || DISABLED) return;
 
     const timer = setTimeout(() => {
       previouslyFocusedElement.current = document.activeElement;
@@ -37,7 +35,9 @@ const AnnouncementModal = () => {
     }, SHOW_DELAY);
 
     return () => clearTimeout(timer);
-  }, [isLandingPage]);
+  }, []);
+
+  useEffect(() => () => clearTimeout(dismissTimer.current), []);
 
   useEffect(() => {
     if (isVisible && modalRef.current) {
@@ -70,27 +70,30 @@ const AnnouncementModal = () => {
   }, [isVisible]);
 
   const handleDismiss = useCallback(() => {
+    if (dismissTimer.current !== null) return;
     setIsClosing(true);
     try {
       localStorage.setItem(STORAGE_KEY, 'true');
     } catch {}
 
-    setTimeout(() => {
+    dismissTimer.current = setTimeout(() => {
+      dismissTimer.current = null;
       setIsVisible(false);
       setIsClosing(false);
-      if (previouslyFocusedElement.current) {
+      if (previouslyFocusedElement.current?.isConnected) {
         previouslyFocusedElement.current.focus();
       }
     }, 200);
   }, []);
 
   useEffect(() => {
+    if (!isVisible) return;
     const handleKeyDown = e => {
-      if (e.key === 'Escape' && isVisible && !isClosing) {
+      if (e.key === 'Escape' && !isClosing) {
         handleDismiss();
       }
 
-      if (e.key === 'Tab' && isVisible && modalRef.current) {
+      if (e.key === 'Tab' && modalRef.current) {
         const focusableElements = modalRef.current.querySelectorAll(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );

@@ -19,9 +19,9 @@ const startLevel = () => {
   if (typeof window === 'undefined') return 0;
   try {
     const stored = Number(sessionStorage.getItem(STORAGE_KEY));
-    if (stored > 0) return Math.min(LAST, stored);
+    if (Number.isInteger(stored) && stored > 0) return Math.min(LAST, stored);
   } catch {
-    return 0;
+    // Storage is optional; still respect device and accessibility hints.
   }
   const cores = navigator.hardwareConcurrency || 8;
   const memory = navigator.deviceMemory || 8;
@@ -44,7 +44,9 @@ export default function useAdaptiveQuality(active) {
   }, [level]);
 
   useEffect(() => {
-    if (QUALITY_STEPS[level].lite) document.documentElement.setAttribute('data-lite', '');
+    const root = document.documentElement;
+    root.toggleAttribute('data-lite', QUALITY_STEPS[level].lite);
+    return () => root.removeAttribute('data-lite');
   }, [level]);
 
   useEffect(() => {

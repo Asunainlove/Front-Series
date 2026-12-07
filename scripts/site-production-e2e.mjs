@@ -6,119 +6,130 @@ import process from 'node:process';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
-const outDir = path.resolve(process.argv[2] || 'dist');
 const executablePath =
   process.env.WORKBENCH_CHROME ||
   [
     path.join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
     path.join(process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe')
   ].find(existsSync);
-const server = await preview({
-  configFile: false,
-  root: process.cwd(),
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 0, strictPort: true }
-});
-let browser;
-
-try {
-  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  const cases = [
-    {
-      name: 'home',
-      route: '/',
-      title: /React Bits — Free Animated React Components/,
-      maxEncodedJsBytes: 256 * 1024,
-      heading: 'Animated React components for websites people remember.',
-      excludes: /^(?:TextureLab-|three\.module-|LanyardDemo-)/
-    },
-    {
-      name: 'workbench',
-      route: '/asset-wizard',
-      title: /Front-Series — 设计素材工作台/,
-      maxEncodedJsBytes: 256 * 1024,
-      heading: '我的项目',
-      excludes: /^(?:TextureLab-|three\.module-|LanyardDemo-)/
-    },
-    {
-      name: 'texture-lab',
-      route: '/tools/texture-lab',
-      title: /^Texture Lab/,
-      includes: /^TextureLab-/
-    },
-    {
-      name: 'lanyard',
-      route: '/components/lanyard',
-      title: /^Lanyard/,
-      heading: 'Lanyard',
-      includes: /^(?:three\.module-|LanyardDemo-)/,
-      includesAll: [/^three\.module-/, /^LanyardDemo-/]
-    }
-  ];
-
-  for (const scenario of cases) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', route =>
-      new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
-    );
-    await page.mouse.move(1430, 890);
-    await page.goto(origin + scenario.route, { waitUntil: 'networkidle', timeout: 60_000 });
-    await page.waitForTimeout(250);
-
-    const pageData = await page.evaluate(() => {
-      const scripts = performance.getEntriesByType('resource').flatMap(resource => {
-        const url = new URL(resource.name);
-        if (url.origin !== location.origin || !url.pathname.endsWith('.js')) return [];
-        return [{ file: url.pathname.split('/').pop(), bytes: resource.encodedBodySize }];
-      });
-      return {
-        title: document.title,
-        headings: [...document.querySelectorAll('h1')].map(node => node.textContent.trim()),
-        scripts,
-        encodedJsBytes: scripts.reduce((total, script) => total + script.bytes, 0)
-      };
-    });
-    const scriptNames = pageData.scripts.map(script => script.file);
-    assert.match(pageData.title, scenario.title, `${scenario.name} title`);
-    if (scenario.heading) assert.ok(pageData.headings.includes(scenario.heading), `${scenario.name} heading`);
-    if (scenario.excludes) {
-      assert.equal(
-        scriptNames.some(file => scenario.excludes.test(file)),
-        false,
-        `${scenario.name} keeps route-specific heavy chunks unloaded`
-      );
-    }
-    if (scenario.includes) {
-      assert.ok(
-        scriptNames.some(file => scenario.includes.test(file)),
-        `${scenario.name} loads its route chunk`
-      );
-    }
-    if (scenario.maxEncodedJsBytes !== undefined) {
-      assert.ok(
-        pageData.encodedJsBytes <= scenario.maxEncodedJsBytes,
-        `${scenario.name} initial-route JavaScript exceeds ${scenario.maxEncodedJsBytes} encoded bytes (${pageData.encodedJsBytes})`
-      );
-    }
-    for (const pattern of scenario.includesAll || []) {
-      assert.ok(
-        scriptNames.some(file => pattern.test(file)),
-        `${scenario.name} loads ${pattern}`
-      );
-    }
-    assert.deepEqual(errors, [], `${scenario.name} has no page errors`);
-    console.log(
-      `PASS ${scenario.name}: ${pageData.scripts.length} JS requests, ${pageData.encodedJsBytes} encoded body bytes` +
-        (scenario.maxEncodedJsBytes === undefined ? '' : ` (budget ${scenario.maxEncodedJsBytes})`)
-    );
-    await context.close();
+const heavyChunks = /^(?:TextureLab|three\.module|LanyardDemo|AnnouncementModal)-/;
+const dashboard = {
+  title: /^Front-Series — 设计素材工作台$/,
+  heading: '我的项目',
+  ready: '.wb-dashboard-actions .wb-new-project',
+  excludes: [heavyChunks, /^(?:WorkbenchEditor|AccountPanel|DraftRecovery|Candidates|Canvas)-/]
+};
+const catalogue = [
+  {
+    route: '/',
+    title: /React Bits — Free Animated React Components/,
+    heading: 'Animated React components for websites people remember.',
+    ready: '.landing-wrapper:not([inert]) .lh-art-layer',
+    maxBytes: 256 * 1024,
+    excludes: [heavyChunks]
+  },
+  { ...dashboard, route: '/asset-wizard', maxBytes: 256 * 1024 },
+  { route: '/tools/texture-lab', title: /^Texture Lab/, ready: '.lab-main', includes: [/^TextureLab-/] },
+  {
+    route: '/components/lanyard',
+    title: /^Lanyard/,
+    heading: 'Lanyard',
+    ready: '.demo-container',
+    includes: [/^three\.module-/, /^LanyardDemo-/]
   }
-  console.log('PASS production routes keep Texture Lab and Three/Lanyard chunks off the homepage and workbench');
+];
+
+async function checkRoute(page, origin, site, scenario) {
+  const label = `${site} ${scenario.route}`;
+  const errors = [];
+  const requested = [];
+  page.setDefaultTimeout(60_000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin && (request.resourceType() === 'script' || /\.m?js$/.test(url.pathname))) {
+      requested.push(url.href);
+    }
+  });
+  await page.route('**/*', route =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+  );
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
+  await page.goto(origin + scenario.route, { waitUntil: 'domcontentloaded' });
+  // The static catalogue already contains real headings. Wait for the mounted app and its initial imports, not a sleep.
+  await page.locator(scenario.ready).waitFor();
+  if (scenario.heading) await page.getByRole('heading', { level: 1, name: scenario.heading, exact: true }).waitFor();
+  await page.waitForLoadState('networkidle');
+  const scripts = await page.evaluate(urls => {
+    const wanted = new Set(urls);
+    return performance
+      .getEntriesByType('resource')
+      .filter(entry => wanted.has(entry.name))
+      .map(entry => ({
+        url: entry.name,
+        bytes: entry.encodedBodySize
+      }));
+  }, requested);
+  assert.deepEqual(errors, [], `${label}: uncaught page errors`);
+  assert.match(await page.title(), scenario.title, `${label}: document title`);
+  assert.deepEqual(scripts.map(item => item.url).sort(), [...requested].sort(), `${label}: incomplete script timings`);
+  assert.ok(scripts.length && scripts.every(item => item.bytes > 0), `${label}: missing script response bytes`);
+  const files = scripts.map(item => new URL(item.url).pathname.split('/').pop());
+  for (const pattern of scenario.excludes ?? []) {
+    assert.deepEqual(
+      files.filter(file => pattern.test(file)),
+      [],
+      `${label}: unexpected cold-load chunk`
+    );
+  }
+  for (const pattern of scenario.includes ?? []) {
+    assert.ok(
+      files.some(file => pattern.test(file)),
+      `${label}: should load ${pattern}`
+    );
+  }
+  const bytes = scripts.reduce((total, item) => total + item.bytes, 0);
+  if (scenario.maxBytes !== undefined) {
+    assert.ok(
+      bytes <= scenario.maxBytes,
+      `${label}: ${bytes} encoded JS bytes exceed ${scenario.maxBytes}: ${files.join(', ')}`
+    );
+  }
+  console.log(
+    `PASS ${label}: ${files.length} JS requests, ${bytes} encoded body bytes` +
+      (scenario.maxBytes === undefined ? '' : ` (budget ${scenario.maxBytes})`)
+  );
+}
+
+async function checkBuild(browser, site, directory, scenarios) {
+  const server = await preview({
+    configFile: false,
+    build: { outDir: path.resolve(directory) },
+    preview: { host: '127.0.0.1', port: 0, strictPort: true }
+  });
+  try {
+    const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    for (const scenario of scenarios) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      try {
+        await checkRoute(page, origin, site, scenario);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await new Promise(resolve => server.httpServer.close(resolve));
+  }
+}
+
+const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+try {
+  await checkBuild(browser, 'catalogue', process.argv[2] || 'dist', catalogue);
+  if (process.argv[3]) {
+    await checkBuild(browser, 'Front-Series standalone', process.argv[3], [
+      { ...dashboard, route: '/', maxBytes: 128 * 1024 }
+    ]);
+  }
 } finally {
-  await browser?.close();
-  await new Promise(resolve => server.httpServer.close(resolve));
+  await browser.close();
 }
