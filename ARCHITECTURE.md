@@ -38,6 +38,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 ### Workbench state and persistence
 
 - `src/tools/asset-wizard/Workbench.jsx` is the dashboard shell and request router. It uses `ProjectDashboard.jsx`, `useDashboardSession.js`, and the data-only `exampleCatalog.js`; it does not import the full project model or registry.
+- `ProjectDashboard.jsx` keeps the two search queries and project view preference. `projectShelfIndex.js` orders and indexes summary rows when the shelf changes. Browsing examples unmounts project cards rather than retaining a hidden grid.
 - `npm run dev` opens the standalone workbench; `npm run dev:catalog` starts the companion site. Only the standalone build uses `workbench-public-assets.mjs` to emit gallery covers, demo images, and the upstream notice instead of copying the catalogue's public directory.
 - `WorkbenchEditor.jsx` loads on open/create, `Candidates.jsx` on entering the asset stages, and `studioExample.js` on opening an example. The editor keeps `projectManifest.js` and the download helper available offline; HTML/brief and ZIP generation load on demand.
 - The responsive `Canvas.jsx` is lazy-loaded at the layout stage; the development history panel is lazy-loaded in development. `AccountPanel.jsx` and the dashboard import/recovery dialog load on their respective user actions.
@@ -123,6 +124,7 @@ flowchart LR
 ### 工作台状态与保存
 
 - `src/tools/asset-wizard/Workbench.jsx` 是项目列表壳层与打开请求路由。它组合 `ProjectDashboard.jsx`、`useDashboardSession.js` 和纯数据目录 `exampleCatalog.js`，不导入完整项目 model 或素材 registry。
+- `ProjectDashboard.jsx` 保留项目、示例各自的搜索词和项目视图。`projectShelfIndex.js` 每次项目摘要更新时排序、分组并生成搜索文本；切到示例页时卸载项目卡片，不创建隐藏的项目列表。
 - `npm run dev` 打开独立工作台；`npm run dev:catalog` 启动配套目录站。仅独立构建使用 `workbench-public-assets.mjs` 输出画廊封面、示例图和上游许可，不复制目录站的整个 public 目录。
 - 打开或新建工作区时加载 `WorkbenchEditor.jsx`，进入素材阶段时加载 `Candidates.jsx`，打开示例时加载 `studioExample.js`。编辑器内置 `projectManifest.js` 和下载助手，离线仍可导出 JSON；HTML、实施说明和 ZIP 则按操作加载。
 - 响应式 `Canvas.jsx` 在进入页面布局阶段后懒加载；开发历史面板只在开发模式懒加载。`AccountPanel.jsx` 与 dashboard 导入/恢复对话框分别在用户点击对应入口后加载。

@@ -29,6 +29,11 @@ export async function verifyProjectShelf(page, screenshot) {
   await button('打开阅读示例').waitFor();
   await button('打开数据示例').waitFor();
   assert.equal(await page.getByRole('button', { name: '新建空白项目', exact: true }).count(), 1);
+  const search = page.getByRole('searchbox', { name: '搜索项目' });
+  await search.fill('   ');
+  await button('新建空白项目').waitFor();
+  assert.equal(await page.getByRole('heading', { name: '没有匹配的项目' }).count(), 0);
+  await search.fill('');
   for (const width of [1440, 768, 621, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const gaps = await page.evaluate(() => {
@@ -154,7 +159,6 @@ export async function verifyProjectShelf(page, screenshot) {
     }
   }
 
-  const search = page.getByRole('searchbox', { name: '搜索项目' });
   assert.equal(await page.locator('.wb-project-type-tag').filter({ hasText: '作品集' }).count(), 2);
   assert.equal(await page.locator('.wb-project-type-tag').filter({ hasText: '移动应用' }).count(), 1);
   await search.fill('作品集');
@@ -164,6 +168,15 @@ export async function verifyProjectShelf(page, screenshot) {
   await search.fill('移动应用');
   assert.equal(await page.locator('.wb-project-card').count(), 1, 'search matches the mobile-app project');
   assert.equal(await page.locator('.wb-project-card .wb-project-type-tag').innerText(), '移动应用');
+  const sections = page.getByRole('navigation', { name: '项目分类' });
+  await sections.getByRole('button', { name: '装配示例' }).click();
+  await page.getByRole('heading', { level: 1, name: '装配示例' }).waitFor();
+  assert.equal(await page.locator('.wb-project-card').count(), 0, 'example browsing must not mount a hidden project grid');
+  await page.getByRole('searchbox', { name: '搜索示例' }).fill('订阅');
+  await sections.getByRole('button', { name: /^项目/ }).click();
+  assert.equal(await search.inputValue(), '移动应用', 'returning from examples preserves the separate project query');
+  assert.equal(await page.locator('.wb-project-card').count(), 1);
+  assert.equal(await button('列表视图').getAttribute('aria-pressed'), 'true');
   await search.fill('SaaS 产品');
   assert.equal(await page.locator('.wb-project-card').count(), 0, 'search excludes project types with no matches');
   await search.fill('FrontSeries');

@@ -21,6 +21,7 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- The workbench sorts project summaries once per shelf refresh and unmounts project cards while browsing examples. Whitespace-only searches keep the empty-library create action available.
 - Cold-route budgets now include the standalone dashboard, not only the companion site. The catalogue home no longer fetches its hidden announcement, and a malformed cached animation quality setting cannot blank the page.
 - Compressible edit histories can cross 16 MB in memory and still round-trip through JSON, ZIP, draft storage, migration, and account sync. Unsavable documents do not overwrite the previous backup. The account panel compares the acknowledged content, not whether it arrived compressed.
 - Exported CardSwap and Folder components retain their authored text instead of showing upstream examples. Editing a search field clears stale results. A production ZIP browser check exercises both behaviors.
