@@ -1,16 +1,5 @@
 import { EFFECTS, blendFor, defaultParams } from './effects';
-
-const toBase64Url = text =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(text)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-const fromBase64Url = value => {
-  const base = value.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(base + '='.repeat((4 - (base.length % 4)) % 4));
-  return new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0)));
-};
+import { decodeBase64Url, encodeBase64Url } from './base64Url.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -40,7 +29,7 @@ export const lookJson = (layers, name = 'Texture Lab style') =>
   JSON.stringify({ name, version: 2, layers: compactLayers(layers) }, null, 2);
 
 export const shareUrl = layers => {
-  const payload = toBase64Url(JSON.stringify({ v: 2, layers: compactLayers(layers) }));
+  const payload = encodeBase64Url(JSON.stringify({ v: 2, layers: compactLayers(layers) }));
   return `${window.location.origin}${window.location.pathname}#style=${payload}`;
 };
 
@@ -49,7 +38,7 @@ export function decodeLook(text) {
   const match = value.match(/(?:style|look)=([\w-]+)/);
   if (match) {
     try {
-      const look = JSON.parse(fromBase64Url(match[1]));
+      const look = JSON.parse(decodeBase64Url(match[1]));
       return validLayers(look.layers, look.v);
     } catch {
       return null;
