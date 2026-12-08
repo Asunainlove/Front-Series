@@ -2,6 +2,7 @@ import { Engine } from '../engine/engine';
 import { EFFECTS } from '../effects';
 import { mediaFrame, primeImage } from '../media';
 import { videoSupport } from './videoSupport.js';
+import { executeAbortableConversion } from './conversionRun.js';
 export { videoSupport };
 
 export const even = value => Math.max(2, Math.round(value / 2) * 2);
@@ -15,7 +16,11 @@ const guard = signal => {
 const yieldTask = () =>
   new Promise(resolve => {
     const channel = new MessageChannel();
-    channel.port1.onmessage = () => resolve();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
     channel.port2.postMessage(0);
   });
 
@@ -150,13 +155,16 @@ export async function renderVideoFromVideo({
   signal,
   onProgress
 }) {
+  guard(signal);
   const mb = await import('mediabunny');
+  guard(signal);
   const source = media.file ? new mb.BlobSource(media.file) : new mb.UrlSource(media.url);
   const input = new mb.Input({ source, formats: mb.ALL_FORMATS });
   const notes = [];
   let engine = null;
   try {
     const encoding = await pickVideoEncoding(mb, format, width, height, fps, quality);
+    guard(signal);
     if (!encoding) throw new Error('This browser cannot encode video at this size. Try a smaller size or WebM.');
     if (encoding.width !== width || encoding.height !== height) {
       notes.push(`Saved at ${encoding.width} × ${encoding.height}, the largest size this browser can encode.`);
@@ -164,58 +172,64 @@ export async function renderVideoFromVideo({
     if (encoding.codec !== (format === 'webm' ? 'vp9' : 'avc'))
       notes.push(`Encoded as ${CODEC_NAMES[encoding.codec]}.`);
     const audioTrack = audio ? await input.getPrimaryAudioTrack().catch(() => null) : null;
+    guard(signal);
     const audioCodec = audioTrack ? await pickAudioCodec(mb, format, audioTrack) : null;
+    guard(signal);
     if (audioTrack && !audioCodec) notes.push('The sound was left out because this browser cannot encode it.');
     const exported = exportEngine(encoding.width, encoding.height);
     engine = exported.engine;
     const target = new mb.BufferTarget();
     const output = new mb.Output({ format: outputFormat(mb, format), target });
     let offset = null;
-    const conversion = await mb.Conversion.init({
-      input,
-      output,
-      trim: { start: trim[0], end: trim[1] },
-      video: {
-        codec: encoding.codec,
-        quality: new mb.Quality({ bitrate: encoding.bitrate }),
-        frameRate: fps || undefined,
-        forceTranscode: true,
-        allowTransformationMetadata: false,
-        processedWidth: encoding.width,
-        processedHeight: encoding.height,
-        process: sample => {
-          if (offset === null) offset = sample.timestamp < trim[0] - 0.05 ? trim[0] : 0;
-          const orient = uploadSample(engine, sample);
-          renderFrame(
-            engine,
-            layers,
-            media,
-            encoding.width,
-            encoding.height,
-            sample.timestamp + offset,
-            orient,
-            strength
-          );
-          return exported.canvas;
+    await executeAbortableConversion(
+      () =>
+        mb.Conversion.init({
+          input,
+          output,
+          trim: { start: trim[0], end: trim[1] },
+          video: {
+            codec: encoding.codec,
+            quality: new mb.Quality({ bitrate: encoding.bitrate }),
+            frameRate: fps || undefined,
+            forceTranscode: true,
+            allowTransformationMetadata: false,
+            processedWidth: encoding.width,
+            processedHeight: encoding.height,
+            process: sample => {
+              if (offset === null) offset = sample.timestamp < trim[0] - 0.05 ? trim[0] : 0;
+              const orient = uploadSample(engine, sample);
+              renderFrame(
+                engine,
+                layers,
+                media,
+                encoding.width,
+                encoding.height,
+                sample.timestamp + offset,
+                orient,
+                strength
+              );
+              return exported.canvas;
+            }
+          },
+          audio: audioCodec ? { codec: audioCodec } : { discard: true }
+        }),
+      {
+        signal,
+        onReady: conversion => {
+          if (!conversion.isValid) {
+            const dropped =
+              conversion.discardedTracks?.find(item => item.track?.type === 'video') ?? conversion.discardedTracks?.[0];
+            const reasons = {
+              undecodable_source_codec: 'This browser cannot decode this video.',
+              unknown_source_codec: 'This video uses a codec this browser does not know.',
+              no_encodable_target_codec: 'This browser cannot encode this video. Try a smaller size or WebM.'
+            };
+            throw new Error(reasons[dropped?.reason] || "This video can't be converted here.");
+          }
+          conversion.onProgress = value => onProgress?.({ phase: 'rendering', progress: value });
         }
-      },
-      audio: audioCodec ? { codec: audioCodec } : { discard: true }
-    });
-    if (!conversion.isValid) {
-      const dropped =
-        conversion.discardedTracks?.find(item => item.track?.type === 'video') ?? conversion.discardedTracks?.[0];
-      const reasons = {
-        undecodable_source_codec: 'This browser cannot decode this video.',
-        unknown_source_codec: 'This video uses a codec this browser does not know.',
-        no_encodable_target_codec: 'This browser cannot encode this video. Try a smaller size or WebM.'
-      };
-      throw new Error(reasons[dropped?.reason] || "This video can't be converted here.");
-    }
-    conversion.onProgress = value => onProgress?.({ phase: 'rendering', progress: value });
-    const stop = () => conversion.cancel();
-    signal?.addEventListener('abort', stop, { once: true });
-    await conversion.execute();
-    signal?.removeEventListener('abort', stop);
+      }
+    );
     guard(signal);
     return {
       blob: new Blob([target.buffer], { type: format === 'webm' ? 'video/webm' : 'video/mp4' }),
@@ -243,8 +257,11 @@ export async function renderVideoFromStill({
   signal,
   onProgress
 }) {
+  guard(signal);
   const mb = await import('mediabunny');
+  guard(signal);
   const encoding = await pickVideoEncoding(mb, format, width, height, fps, quality);
+  guard(signal);
   if (!encoding) throw new Error('This browser cannot encode video at this size. Try a smaller size or WebM.');
   const notes = [];
   if (encoding.width !== width || encoding.height !== height) {
@@ -255,10 +272,18 @@ export async function renderVideoFromStill({
   const target = new mb.BufferTarget();
   const output = new mb.Output({ format: outputFormat(mb, format), target });
   let finished = false;
+  let source = null;
+  let sourceClosed = false;
+  const closeSource = () => {
+    if (!source || sourceClosed) return;
+    sourceClosed = true;
+    source.close();
+  };
   try {
     await primeImage(media);
+    guard(signal);
     const orient = uploadMedia(engine, media);
-    const source = new mb.CanvasSource(canvas, {
+    source = new mb.CanvasSource(canvas, {
       codec: encoding.codec,
       quality: new mb.Quality({ bitrate: encoding.bitrate }),
       keyFrameInterval: 2
@@ -273,7 +298,7 @@ export async function renderVideoFromStill({
       onProgress?.({ phase: 'rendering', progress: (index + 1) / total });
       await yieldTask();
     }
-    source.close();
+    closeSource();
     await output.finalize();
     finished = true;
     return {
@@ -283,7 +308,14 @@ export async function renderVideoFromStill({
       notes
     };
   } finally {
-    if (!finished) await output.cancel().catch(() => {});
+    if (!finished) {
+      try {
+        closeSource();
+      } catch {
+        // Preserve the original export error while still cancelling the output.
+      }
+      await output.cancel().catch(() => {});
+    }
     engine.dispose();
   }
 }
@@ -306,7 +338,9 @@ export async function renderGif({
   signal,
   onProgress
 }) {
+  guard(signal);
   const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
+  guard(signal);
   const { canvas, engine } = exportEngine(width, height);
   const copy = document.createElement('canvas');
   copy.width = width;
@@ -316,9 +350,11 @@ export async function renderGif({
   const gif = GIFEncoder();
   let sink = null;
   let input = null;
+  let samples = null;
   try {
     if (media.kind === 'video') {
       const mb = await import('mediabunny');
+      guard(signal);
       input = new mb.Input({
         source: media.file ? new mb.BlobSource(media.file) : new mb.UrlSource(media.url),
         formats: mb.ALL_FORMATS
@@ -327,9 +363,10 @@ export async function renderGif({
       sink = new mb.VideoSampleSink(track);
     }
     if (!sink) await primeImage(media);
+    guard(signal);
     let orient = sink ? null : uploadMedia(engine, media);
     const times = Array.from({ length: total }, (_, index) => start + index / fps);
-    const samples = sink ? sink.samplesAtTimestamps(times) : null;
+    samples = sink ? sink.samplesAtTimestamps(times) : null;
     const delay = Math.round(1000 / fps);
     let palette = null;
     let previous = null;
@@ -344,6 +381,10 @@ export async function renderGif({
       const time = times[index];
       if (samples) {
         const { value: sample } = await samples.next();
+        if (signal?.aborted) {
+          sample?.close();
+          throw abortError();
+        }
         if (sample) {
           try {
             orient = uploadSample(engine, sample);
@@ -371,6 +412,11 @@ export async function renderGif({
     gif.finish();
     return new Blob([gif.bytes()], { type: 'image/gif' });
   } finally {
+    try {
+      await samples?.return?.();
+    } catch {
+      // Input disposal remains the final cleanup path if iterator shutdown fails.
+    }
     engine.dispose();
     input?.dispose?.();
   }
