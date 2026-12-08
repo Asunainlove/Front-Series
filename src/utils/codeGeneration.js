@@ -1,28 +1,246 @@
 /**
  * Utility functions for generating dynamic code examples based on prop values.
  */
+import { rewriteJsxProps } from './jsxTagRewriter.js';
 
 /**
  * Formats a prop value for JSX display.
  * - Strings: "value"
  * - Numbers: {123}
  * - Booleans: {true}
- * - Arrays/Objects: {JSON.stringify(value)}
+ * - Arrays/Objects: a safe JSX expression
  * - Functions: shown as reference
  */
-export function formatPropValue(value, propName) {
-  if (value === undefined || value === null) {
+const ATTRIBUTE_NAME = /^[A-Za-z_$][\w$]*(?:[-:][A-Za-z_$][\w$]*)*$/;
+const RESERVED_IDENTIFIERS = new Set([
+  'await',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'import',
+  'in',
+  'instanceof',
+  'new',
+  'null',
+  'return',
+  'super',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
+  'let',
+  'static',
+  'implements',
+  'interface',
+  'package',
+  'private',
+  'protected',
+  'public'
+]);
+
+export function isValidJsxAttributeName(value) {
+  return typeof value === 'string' && ATTRIBUTE_NAME.test(value);
+}
+
+function isPlainObject(value) {
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function comparePropValues(value, defaultValue, pairs) {
+  if (Object.is(value, defaultValue)) return true;
+  if (value === null || defaultValue === null || typeof value !== 'object' || typeof defaultValue !== 'object') {
+    return false;
+  }
+  if (Array.isArray(value) !== Array.isArray(defaultValue)) return false;
+  if (Array.isArray(value) && value.length !== defaultValue.length) return false;
+
+  if (value instanceof Date || defaultValue instanceof Date) {
+    return value instanceof Date && defaultValue instanceof Date && Object.is(value.getTime(), defaultValue.getTime());
+  }
+  if (!Array.isArray(value) && (!isPlainObject(value) || !isPlainObject(defaultValue))) return false;
+  if (Object.getPrototypeOf(value) !== Object.getPrototypeOf(defaultValue)) return false;
+
+  let matches = pairs.get(value);
+  if (matches?.has(defaultValue)) return true;
+  if (!matches) {
+    matches = new WeakSet();
+    pairs.set(value, matches);
+  }
+  matches.add(defaultValue);
+
+  const valueKeys = Object.keys(value);
+  const defaultKeys = Object.keys(defaultValue);
+  if (valueKeys.length !== defaultKeys.length) return false;
+  return valueKeys.every(
+    key => Object.hasOwn(defaultValue, key) && comparePropValues(value[key], defaultValue[key], pairs)
+  );
+}
+
+export function samePropValue(value, defaultValue) {
+  try {
+    return comparePropValues(value, defaultValue, new WeakMap());
+  } catch {
+    return false;
+  }
+}
+
+function jsStringLiteral(value) {
+  return JSON.stringify(value)
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function buildJsExpression(value, ancestors) {
+  if (value === null) return 'null';
+  if (typeof value === 'string') return jsStringLiteral(value);
+  if (typeof value === 'boolean') return String(value);
+  if (typeof value === 'undefined') return 'undefined';
+  if (typeof value === 'bigint') return value + 'n';
+  if (typeof value === 'number') {
+    if (Number.isNaN(value)) return 'Number.NaN';
+    if (value === Infinity) return 'Number.POSITIVE_INFINITY';
+    if (value === -Infinity) return 'Number.NEGATIVE_INFINITY';
+    if (Object.is(value, -0)) return '-0';
+    return String(value);
+  }
+  if (typeof value !== 'object') return undefined;
+  if (ancestors.has(value)) return undefined;
+
+  if (value instanceof Date) {
+    const timestamp = value.getTime();
+    return Number.isNaN(timestamp) ? 'new Date(Number.NaN)' : 'new Date(' + jsStringLiteral(value.toISOString()) + ')';
+  }
+
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const items = [];
+      for (let index = 0; index < value.length; index++) {
+        if (!Object.hasOwn(value, index)) {
+          items.push('');
+          continue;
+        }
+        const expression = buildJsExpression(value[index], ancestors);
+        if (expression === undefined) return undefined;
+        items.push(expression);
+      }
+      const trailingHole = value.length > 0 && !Object.hasOwn(value, value.length - 1);
+      return '[' + items.join(',') + (trailingHole ? ',' : '') + ']';
+    }
+    if (!isPlainObject(value)) return undefined;
+
+    const fields = [];
+    const entries = [];
+    let hasProtoKey = false;
+    for (const key of Object.keys(value)) {
+      const expression = buildJsExpression(value[key], ancestors);
+      if (expression === undefined) return undefined;
+      if (key === '__proto__') hasProtoKey = true;
+      fields.push(jsStringLiteral(key) + ':' + expression);
+      entries.push('[' + jsStringLiteral(key) + ',' + expression + ']');
+    }
+    return hasProtoKey ? 'Object.fromEntries([' + entries.join(',') + '])' : '{' + fields.join(',') + '}';
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+function jsExpression(value) {
+  try {
+    const expression = buildJsExpression(value, new WeakSet());
+    return expression === undefined ? null : '{' + expression + '}';
+  } catch {
     return null;
+  }
+}
+
+function hasUnsupportedJsxControl(value) {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (
+      code <= 8 ||
+      code === 11 ||
+      code === 12 ||
+      (code >= 14 && code <= 31) ||
+      (code >= 127 && code <= 159) ||
+      code === 0x2028 ||
+      code === 0x2029 ||
+      (code >= 0xdc00 && code <= 0xdfff)
+    ) {
+      return true;
+    }
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next < 0xdc00 || next > 0xdfff) return true;
+      index++;
+    }
+  }
+  return false;
+}
+
+export function formatPropValue(value, propName) {
+  if (value === undefined) {
+    return '{undefined}';
+  }
+
+  if (value === null) {
+    return '{null}';
   }
 
   const type = typeof value;
 
   if (type === 'string') {
-    return `"${value}"`;
+    if (hasUnsupportedJsxControl(value)) {
+      const serialized = JSON.stringify(value)
+        .replace(/[{}]/g, char => (char === '{' ? '\\u007b' : '\\u007d'))
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+      return `{${serialized}}`;
+    }
+
+    const escaped = value
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('\r', '&#13;')
+      .replaceAll('\n', '&#10;')
+      .replaceAll('\t', '&#9;');
+    return `"${escaped}"`;
   }
 
   if (type === 'number') {
+    if (Number.isNaN(value)) return '{Number.NaN}';
+    if (value === Infinity) return '{Number.POSITIVE_INFINITY}';
+    if (value === -Infinity) return '{Number.NEGATIVE_INFINITY}';
+    if (Object.is(value, -0)) return '{-0}';
     return `{${value}}`;
+  }
+
+  if (type === 'bigint') {
+    return `{${value}n}`;
   }
 
   if (type === 'boolean') {
@@ -30,22 +248,45 @@ export function formatPropValue(value, propName) {
   }
 
   if (type === 'function') {
-    // Check if it's a named function
-    if (value.name && value.name !== 'anonymous') {
-      return `{${value.name}}`;
+    const functionName = value.name;
+    if (functionName && /^[A-Za-z_$][\w$]*$/.test(functionName) && !RESERVED_IDENTIFIERS.has(functionName)) {
+      return `{${functionName}}`;
     }
-    return `{handle${propName.charAt(0).toUpperCase() + propName.slice(1)}}`;
+    if (!isValidJsxAttributeName(propName)) return null;
+    const handlerName = propName
+      .split(/[-:]/)
+      .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('');
+    return `{handle${handlerName}}`;
   }
 
-  if (Array.isArray(value)) {
-    return `{${JSON.stringify(value)}}`;
+  if (Array.isArray(value) || type === 'object') {
+    return jsExpression(value);
   }
 
-  if (type === 'object') {
-    return `{${JSON.stringify(value)}}`;
-  }
+  return null;
+}
 
-  return `{${value}}`;
+function formattedPropEntries(props, defaultProps, options = {}) {
+  if (!props || typeof props !== 'object') return [];
+  const { exclude = [], include = [] } = options || {};
+  const excluded = Array.isArray(exclude) ? exclude : [];
+  const included = Array.isArray(include) ? include : [];
+
+  return Object.entries(props).flatMap(([key, value]) => {
+    if (!isValidJsxAttributeName(key) || excluded.includes(key)) return [];
+    if (
+      !included.includes(key) &&
+      samePropValue(value, Object.hasOwn(defaultProps || {}, key) ? defaultProps[key] : undefined)
+    ) {
+      return [];
+    }
+    if (!included.includes(key) && (value === undefined || value === null)) return [];
+
+    const formatted = formatPropValue(value, key);
+    if (formatted === null) return [];
+    return [[key, typeof value === 'boolean' && value ? key : `${key}=${formatted}`]];
+  });
 }
 
 /**
@@ -60,81 +301,29 @@ export function formatPropValue(value, propName) {
  * @returns {string} Formatted props string for JSX
  */
 export function generatePropsString(props, defaultProps = {}, options = {}) {
-  const { exclude = [], include = [], indent = 2 } = options;
-  const indentStr = ' '.repeat(indent);
-
-  const propsEntries = Object.entries(props).filter(([key, value]) => {
-    // Always exclude certain internal props
-    if (exclude.includes(key)) return false;
-
-    // Always include specified props
-    if (include.includes(key)) return true;
-
-    // Skip if value matches default
-    if (JSON.stringify(value) === JSON.stringify(defaultProps[key])) {
-      return false;
-    }
-
-    // Skip undefined/null
-    if (value === undefined || value === null) return false;
-
-    return true;
-  });
-
-  if (propsEntries.length === 0) {
-    return '';
-  }
-
-  return propsEntries
-    .map(([key, value]) => {
-      const formattedValue = formatPropValue(value, key);
-
-      // For boolean true, just show the prop name
-      if (typeof value === 'boolean' && value === true) {
-        return `${indentStr}${key}`;
-      }
-
-      return `${indentStr}${key}=${formattedValue}`;
-    })
+  const { indent = 2 } = options || {};
+  const indentCount = Number.isInteger(indent) ? Math.max(0, Math.min(indent, 32)) : 2;
+  const indentStr = ' '.repeat(indentCount);
+  return formattedPropEntries(props, defaultProps, options)
+    .map(([, replacement]) => `${indentStr}${replacement}`)
     .join('\n');
 }
 
 /**
- * Injects dynamic props into a usage code template.
- * Replaces placeholder props in the template with actual values.
+ * Injects dynamic props into a usage code template, updating only the named JSX component.
  *
- * @param {string} usageTemplate - The usage code template
+ * @param {string} usageTemplate - The JSX usage template
  * @param {string} componentName - Name of the component (e.g., 'BlurText')
  * @param {Object} props - Current prop values
  * @param {Object} defaultProps - Default prop values
  * @param {Object} options - Options for formatting
- * @returns {string} Updated usage code with current props
+ * @returns {string} Updated usage code
  */
 export function injectPropsIntoUsage(usageTemplate, componentName, props, defaultProps = {}, options = {}) {
-  const { exclude = ['className', 'key', 'ref'], include = [] } = options;
-
-  // Generate the props string
-  const propsString = generatePropsString(props, defaultProps, { exclude, include, indent: 2 });
-
-  // Find the component usage in the template and replace its props
-  // This regex matches <ComponentName followed by props and closing />
-  const componentRegex = new RegExp(`(<${componentName})([^>]*)(\\s*/>)`, 's');
-
-  const match = usageTemplate.match(componentRegex);
-
-  if (!match) {
-    // If no match found, return original
-    return usageTemplate;
-  }
-
-  // Build new component usage
-  if (propsString) {
-    return usageTemplate.replace(componentRegex, `$1\n${propsString}\n$3`);
-  }
-
-  return usageTemplate;
+  const { exclude = ['className', 'key', 'ref'], include = [] } = options || {};
+  const replacements = formattedPropEntries(props, defaultProps, { exclude, include });
+  return rewriteJsxProps(usageTemplate, componentName, replacements);
 }
-
 /**
  * Creates a simple usage example for a component with given props.
  *

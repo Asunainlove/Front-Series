@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { initial, MAX_LIBRARY_ASSETS, restore } from './model.js';
-import { exportPackage, PACKAGE_LIMIT, readPackage, readPackageDocument } from './archive.js';
+import { exportPackage } from './archive.js';
+import { PACKAGE_LIMIT } from './archiveFormat.js';
+import { readPackage, readPackageDocument } from './archiveReader.js';
 import { manifest } from './projectManifest.js';
 import { MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 
@@ -118,6 +120,43 @@ test('拒绝路径穿越、重复路径和越界文件体积', async () => {
   await assert.rejects(
     readPackageDocument(zipSync({ 'project.json': strToU8(document), 'app/src/main.jsx': huge }, { level: 0 }))
   );
+});
+
+test('reads DEFLATE-compressed packages and checks ignored payload checksums', async () => {
+  const archive = zipSync(
+    {
+      'project.json': strToU8(document),
+      'app/src/main.jsx': strToU8('export default ' + JSON.stringify('source text '.repeat(500)))
+    },
+    { level: 6 }
+  );
+  const parsed = await readPackageDocument(archive);
+  assert.deepEqual(parsed, JSON.parse(document));
+
+  const marker = strToU8('app/src/main.jsx');
+  let nameOffset = -1;
+  for (let i = 30; i + marker.length <= archive.length; i++) {
+    if (
+      archive[i - 30] !== 0x50 ||
+      archive[i - 29] !== 0x4b ||
+      archive[i - 28] !== 0x03 ||
+      archive[i - 27] !== 0x04 ||
+      !marker.every((byte, index) => archive[i + index] === byte)
+    )
+      continue;
+    nameOffset = i;
+    break;
+  }
+  assert.notEqual(nameOffset, -1);
+  const localOffset = nameOffset - 30;
+  const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+  assert.equal(view.getUint16(localOffset + 8, true), 8);
+  assert.equal(view.getUint16(localOffset + 26, true), marker.length);
+  assert.equal(view.getUint16(localOffset + 28, true), 0);
+
+  const damaged = archive.slice();
+  damaged[nameOffset + marker.length] ^= 1;
+  await assert.rejects(readPackageDocument(damaged));
 });
 
 test('ZIP import rejects a journal-only document that exceeds the combined asset limit', async () => {

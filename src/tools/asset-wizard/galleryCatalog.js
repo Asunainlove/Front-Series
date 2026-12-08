@@ -32,12 +32,16 @@ const highlights = {
 // Browsing metadata belongs to the gallery, not to the saved asset or its manifest.
 function buildCollection(kind) {
   const entries = references
-    .filter(item => item.kind === kind)
-    .map(item => ({
-      ...item,
-      poster: galleryPoster(componentMetadata[item.sourceId]?.videoUrl),
-      searchText: [item.name, item.sourceId, item.description, categoryNames[item.category]].join(' ').toLowerCase()
-    }));
+    .filter(item => item.kind === kind && Object.hasOwn(componentMetadata, item.sourceId))
+    .map(item => {
+      const { description, videoUrl } = componentMetadata[item.sourceId];
+      return {
+        ...item,
+        description,
+        poster: galleryPoster(videoUrl),
+        searchText: [item.name, item.sourceId, description, categoryNames[item.category]].join(' ').toLowerCase()
+      };
+    });
   const order = new Map(highlights[kind].map((id, i) => [id, i]));
   entries.sort((a, b) => (order.get(a.sourceId) ?? order.size) - (order.get(b.sourceId) ?? order.size));
   return { entries, categories: [...new Set(entries.map(item => item.category))].sort() };

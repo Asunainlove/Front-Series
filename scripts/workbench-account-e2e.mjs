@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startWorkspaceSite } from '../workspace-service/site.js';
-import { readPackage } from '../src/tools/asset-wizard/archive.js';
+import { readPackage } from '../src/tools/asset-wizard/archiveReader.js';
 import { prepareJournalDocument } from '../src/tools/asset-wizard/documentCodec.js';
 import { largeHeadingJournal } from './fixtures/largeHeadingJournal.mjs';
 

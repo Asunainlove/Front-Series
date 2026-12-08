@@ -53,6 +53,7 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 
 ### Rendering and asset trust boundary
 
+- The editor uses generated asset labels, schemas and pinned revisions. The asset gallery loads the browsing descriptions and cover references. `archiveReader.js` validates imported ZIPs. Full ZIP exports use `installPlan.js` to resolve the registry installation dependencies.
 - `assetDomain.js` owns the asset trust boundary used by `model.js` and `assemblyRuntime.js`; `catalog.js`, `sources.js`, `registrySchema.js`, and generated registry locks describe the selected public catalog snapshot, source variants, integrity data, dependencies, and supported props.
 - `ReferenceGallery.jsx` and `AssetEditor.jsx` let users compare and configure candidates. A saved asset is not automatically inserted into a page.
 - `Canvas.jsx` edits semantic placeholders and independently stored desktop, tablet, and phone geometry. It does not mount bound component implementations.
@@ -67,13 +68,14 @@ The main site route is declared in `src/App.jsx` and lazy-loads `src/pages/Asset
 
 ### Verification map
 
-| Area                                                   | Primary checks                                                                                                   |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Workbench model, registry, examples, ZIP import/export | `npm run test:workbench`                                                                                         |
-| Local Git helper and SQLite workspace service          | `npm run test:local-git-service` and `npm run test:workspace-service`                                            |
-| Docs links/anchors and formatting                      | `npm run docs:check`, `npm run test:docs`, and `npm run format:check`                                            |
-| Full repository and production builds                  | `npm run lint`, `npm run build:workspace`, and `npm run build`                                                   |
-| Browser flows and responsive preview                   | `npm run test:workbench:e2e`, `npm run test:workbench:preview -- dist-workspace`, and account/router E2E scripts |
+| Area                                                                  | Primary checks                                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Workbench model, registry, examples, ZIP import/export                | `npm run test:workbench`                                                                                         |
+| Texture Lab camera lifecycle and restricted-storage session isolation | `npm run test:media` and `npm run test:session`                                                                  |
+| Local Git helper and SQLite workspace service                         | `npm run test:local-git-service` and `npm run test:workspace-service`                                            |
+| Docs links/anchors and formatting                                     | `npm run docs:check`, `npm run test:docs`, and `npm run format:check`                                            |
+| Full repository and production builds                                 | `npm run lint`, `npm run build:workspace`, and `npm run build`                                                   |
+| Browser flows and responsive preview                                  | `npm run test:workbench:e2e`, `npm run test:workbench:preview -- dist-workspace`, and account/router E2E scripts |
 
 Browser end-to-end checks need local Chromium/Chrome; set `WORKBENCH_CHROME` if automatic discovery does not find it. A configured GitHub Actions workflow runs the non-interactive checks and both builds on branch pushes and pull requests.
 
@@ -87,7 +89,7 @@ npm run build
 npm run test:site:production:e2e -- dist dist-workspace
 ```
 
-Each route opens in a fresh browser context with no user input. The test waits for live controls, not just static HTML, and compares script requests with browser resource timings. Limits apply to encoded response bodies, not CSS, images, total page weight, or load time. The standalone dashboard (`/`) gets 128 KiB; the companion catalogue (`/` and `/asset-wizard`) gets 256 KiB per route. Texture Lab and Lanyard must still load their own modules on direct visits.
+Each scenario starts in a fresh browser context. The test waits for live controls and compares script requests with browser resource timings. The budgets count encoded JavaScript response bodies. The standalone dashboard (`/`) has a 128 KiB budget. Clicking **New project** and waiting for the blank form has a 224 KiB cumulative budget, including the dashboard. The companion catalogue (`/` and `/asset-wizard`) has a 256 KiB budget per route; Texture Lab and Lanyard are capped at 768 KiB and 896 KiB respectively. Texture Lab is measured both on initial load and after opening its on-demand export dialog. Each budget sums encoded same-origin JavaScript responses actually loaded by its production browser scenario.
 
 `npm run bench:workbench:export` times React source, static HTML, and brief generation for 1,000 slots reusing one saved asset. `npm run bench:workbench:undo` compares complete history replay with the bounded undo window. `npm run bench:workbench:persistence` measures serialization, compression, and autosave for 12,002- and 26,002-action histories. Benchmarks report repeated-run medians in one process. The undo cache retains at most 16 recent states and is enabled only when the estimated state footprint is at most 512 KiB; these figures are not universal device-performance guarantees.
 
@@ -142,6 +144,7 @@ flowchart LR
 
 ### 渲染与素材信任边界
 
+- 编辑器使用生成的素材名称、属性 schema 和版本锁定信息。素材画廊加载浏览用的描述和封面。`archiveReader.js` 校验导入的 ZIP，完整素材包导出时由 `installPlan.js` 解析 registry 安装依赖。
 - `assetDomain.js` 为 `model.js` 与 `assemblyRuntime.js` 提供统一的素材信任边界；`catalog.js`、`sources.js`、`registrySchema.js` 和生成的 registry 锁定文件描述选定的公开素材快照、来源变体、完整性数据、依赖及受支持的 props。
 - `ReferenceGallery.jsx` 与 `AssetEditor.jsx` 负责候选比较和素材配置。保存素材不会自动把它放入页面。
 - `Canvas.jsx` 编辑语义占位，以及分别保存的桌面、平板和手机几何布局；此处不会挂载绑定组件实现。
@@ -159,6 +162,7 @@ flowchart LR
 | 范围                                           | 主要检查                                                                                                 |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 工作台模型、素材 registry、示例、ZIP 导入/导出 | `npm run test:workbench`                                                                                 |
+| Texture Lab 摄像头生命周期与受限存储会话隔离   | `npm run test:media` 与 `npm run test:session`                                                           |
 | 本机 Git helper 和 SQLite 工作区服务           | `npm run test:local-git-service` 与 `npm run test:workspace-service`                                     |
 | 文档链接/锚点与格式                            | `npm run docs:check`、`npm run test:docs` 与 `npm run format:check`                                      |
 | 全仓代码与生产构建                             | `npm run lint`、`npm run build:workspace` 与 `npm run build`                                             |
@@ -176,6 +180,6 @@ npm run build
 npm run test:site:production:e2e -- dist dist-workspace
 ```
 
-每条路由使用新的浏览器上下文，不模拟用户输入。验收等待真实控件出现，而不是只等静态 HTML，并把浏览器的资源计时记录与脚本请求逐一核对。预算按编码后的响应体计算，不含 CSS、图片，也不是整页体积或加载耗时。独立工作台 `/` 上限为 128 KiB；配套目录站 `/` 与 `/asset-wizard` 各为 256 KiB。直接访问 Texture Lab 和 Lanyard 则应加载各自的模块。
+每个场景使用新的浏览器上下文。验收等待真实控件出现，再把浏览器资源计时记录与脚本请求逐一核对。预算按编码后的 JavaScript 响应体计算。独立工作台的项目列表 `/` 预算为 128 KiB，点击「新建项目」并等待空白表单就绪的累计预算为 224 KiB，包含项目列表的脚本。配套目录站 `/` 与 `/asset-wizard` 各为 256 KiB；Texture Lab 与 Lanyard 分别为 768 KiB 和 896 KiB；Texture Lab 在初次访问和打开按需导出对话框后都会测量。每项预算均按对应生产路由实际加载的同源脚本编码响应体累计。
 
 `npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时；`npm run bench:workbench:undo` 对比完整历史重放与有界撤销窗口；`npm run bench:workbench:persistence` 测量 12,002 与 26,002 条操作历史的序列化、压缩及自动保存耗时。基准在同一进程内多次运行并报告中位数；撤销缓存最多保留 16 个近期状态，并仅对估算不超过 512 KiB 的小型状态启用，不等同于所有设备上的性能承诺。

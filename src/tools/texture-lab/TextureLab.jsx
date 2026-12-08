@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Engine } from './engine/engine';
 import { warmPatterns } from './engine/patterns';
@@ -26,12 +26,13 @@ import LayersPanel from './components/LayersPanel';
 import LabToolbar from './components/LabToolbar';
 import LabStage from './components/LabStage';
 import LabTimeline from './components/LabTimeline';
-import ExportDialog from './components/ExportDialog';
 import { Track } from '../background-studio/components/ui';
 import { downloadBlob } from '../background-studio/utils/download';
 import { loadFile as loadSavedFile, readSession, removeFile, saveFile, useSessionSave } from '../session';
 import '../background-studio/studio.css';
 import './lab.css';
+
+const ExportDialog = lazy(() => import('./components/ExportDialog'));
 
 const WIDE_QUERY = '(min-width: 1280px)';
 const DESKTOP_QUERY = '(min-width: 1024px)';
@@ -106,6 +107,7 @@ export default function TextureLab({ toolSelector }) {
   const recorder = useRef(null);
   const mediaRef = useRef(null);
   const request = useRef(0);
+  const mediaLoad = useRef(null);
 
   const library = wide ? railTab : mobileTab === 'effects' ? 'effects' : 'looks';
   const { store: thumbs, watch } = useThumbnails(media, thumbVersion, engineRef, library);
@@ -265,45 +267,72 @@ export default function TextureLab({ toolSelector }) {
   const openMedia = useCallback(async (loader, { trim: range, stored = false } = {}) => {
     request.current += 1;
     const current = request.current;
+    mediaLoad.current?.abort();
+    const controller = new AbortController();
+    mediaLoad.current = controller;
+    let next = null;
+    const discard = () => {
+      if (!next) return;
+      releaseMedia(next);
+      next = null;
+    };
+
     setLoading(true);
     setError(null);
     try {
-      const next = await loader();
-      if (current !== request.current) {
-        releaseMedia(next);
-        return null;
-      }
-      releaseMedia(mediaRef.current);
-      mediaRef.current = next;
-      if (next.kind === 'image' && engineRef.current) {
-        const frame = mediaFrame(next);
-        engineRef.current.setSource(frame.image, frame.width, frame.height, { bottomUp: frame.bottomUp, owner: next });
-        owner.current = next;
-      }
+      next = await loader({ signal: controller.signal });
+      if (!next) throw new Error('That media source could not be opened.');
+
+      let span = null;
       if (next.kind === 'video') {
-        const span = trimFor(range, next.duration);
-        setTrim(span);
+        span = trimFor(range, next.duration);
         next.player.setRange(span[0], span[1]);
         await next.player.play();
-        if (mediaRef.current !== next) return null;
+      }
+      if (current !== request.current) {
+        discard();
+        return null;
+      }
+
+      // Prepare still-image uploads before releasing the current media. If WebGL
+      // rejects the candidate, the existing source remains usable.
+      if (next.kind === 'image' && engineRef.current) {
+        const frame = mediaFrame(next);
+        if (!frame) throw new Error('That image could not be displayed.');
+        engineRef.current.setSource(frame.image, frame.width, frame.height, {
+          bottomUp: frame.bottomUp,
+          owner: next
+        });
+        owner.current = next;
+      }
+
+      const attached = next;
+      releaseMedia(mediaRef.current);
+      mediaRef.current = attached;
+      next = null;
+      if (attached.kind === 'video') {
+        setTrim(span);
         setPlaying(true);
       }
       clock.current = 0;
-      setMedia(next);
+      setMedia(attached);
       setThumbVersion(version => version + 1);
-      if (next.file) {
-        if (!stored) saveFile(SESSION, MEDIA_SLOT, next.file, { name: next.file.name, type: next.file.type });
-        setSource({ kind: 'file', name: next.file.name, size: next.file.size });
-      } else if (next.sample) {
+      if (attached.file) {
+        if (!stored)
+          saveFile(SESSION, MEDIA_SLOT, attached.file, { name: attached.file.name, type: attached.file.type });
+        setSource({ kind: 'file', name: attached.file.name, size: attached.file.size });
+      } else if (attached.sample) {
         removeFile(SESSION, MEDIA_SLOT);
-        setSource({ kind: 'sample', id: next.sample });
+        setSource({ kind: 'sample', id: attached.sample });
       }
       return true;
     } catch (problem) {
+      discard();
       if (current !== request.current) return null;
       setError(problem?.message || 'That file could not be opened.');
       return false;
     } finally {
+      if (mediaLoad.current === controller) mediaLoad.current = null;
       if (current === request.current) setLoading(false);
     }
   }, []);
@@ -312,9 +341,9 @@ export default function TextureLab({ toolSelector }) {
   const openSample = useCallback((sample, range) => openMedia(() => loadSample(sample), { trim: range }), [openMedia]);
   const openCamera = useCallback(
     () =>
-      openMedia(async () => {
+      openMedia(async ({ signal }) => {
         try {
-          return await startCamera();
+          return await startCamera({ signal });
         } catch (problem) {
           throw new Error(problem?.name === 'NotAllowedError' ? 'Camera access was blocked.' : problem.message);
         }
@@ -357,7 +386,11 @@ export default function TextureLab({ toolSelector }) {
     }
     return () => {
       request.current += 1;
-      releaseMedia(mediaRef.current);
+      mediaLoad.current?.abort();
+      mediaLoad.current = null;
+      const current = mediaRef.current;
+      mediaRef.current = null;
+      releaseMedia(current);
     };
   }, [defaultSample, initial, openMedia, openSample]);
 
@@ -690,18 +723,28 @@ export default function TextureLab({ toolSelector }) {
       )}
 
       {exporting && media && (
-        <ExportDialog
-          media={media}
-          layers={stack.layers}
-          strength={strength}
-          serializable={stack.serializable}
-          trim={trim}
-          clock={media.kind === 'video' ? media.player.currentTime : clock.current}
-          settings={exportSettings}
-          onSettings={setExportSettings}
-          onImport={importStyle}
-          onClose={() => setExporting(false)}
-        />
+        <Suspense
+          fallback={
+            <div className="bs-backdrop">
+              <div className="bs-dialog lab-dialog" role="status" aria-live="polite">
+                Loading export options…
+              </div>
+            </div>
+          }
+        >
+          <ExportDialog
+            media={media}
+            layers={stack.layers}
+            strength={strength}
+            serializable={stack.serializable}
+            trim={trim}
+            clock={media.kind === 'video' ? media.player.currentTime : clock.current}
+            settings={exportSettings}
+            onSettings={setExportSettings}
+            onImport={importStyle}
+            onClose={() => setExporting(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

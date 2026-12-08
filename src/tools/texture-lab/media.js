@@ -1,5 +1,5 @@
-import { openVideo, watchFrames } from './player';
-import { decodeTexels } from './decode';
+import { openVideo, watchFrames } from './player.js';
+import { decodeTexels } from './decode.js';
 
 export const SAMPLES = [
   { id: 'neon', label: 'Neon', kind: 'video', url: '/assets/demo/neon-dancer.mp4' },
@@ -131,29 +131,141 @@ export async function loadSample(sample) {
   return loadImage(sample.url, { name, sample: sample.id, url: sample.url }, { texels: true });
 }
 
-export async function startCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not offer camera access.');
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-    audio: false
+const CAMERA_METADATA_TIMEOUT = 15000;
+
+function abortError() {
+  const error = new Error('Camera startup was cancelled.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function throwIfAborted(signal) {
+  if (signal?.aborted) throw abortError();
+}
+
+function waitForAbortable(promise, signal) {
+  if (!signal) return Promise.resolve(promise);
+  throwIfAborted(signal);
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener('abort', cancel);
+    const cancel = () => {
+      cleanup();
+      reject(abortError());
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    Promise.resolve(promise).then(
+      value => {
+        cleanup();
+        resolve(value);
+      },
+      error => {
+        cleanup();
+        reject(error);
+      }
+    );
   });
-  const video = document.createElement('video');
-  video.srcObject = stream;
-  video.muted = true;
-  video.playsInline = true;
-  await video.play();
-  if (!video.videoWidth)
-    await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));
-  return {
-    kind: 'camera',
-    element: video,
-    width: video.videoWidth,
-    height: video.videoHeight,
-    stream,
-    name: 'camera',
-    mirror: true,
-    frames: watchFrames(video)
-  };
+}
+
+function waitForCameraFrame(video, signal) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      video.removeEventListener('loadedmetadata', check);
+      video.removeEventListener('resize', check);
+      video.removeEventListener('error', fail);
+      signal?.removeEventListener('abort', cancel);
+    };
+    const check = () => {
+      if (!video.videoWidth || !video.videoHeight) return;
+      cleanup();
+      resolve();
+    };
+    const fail = () => {
+      cleanup();
+      reject(new Error('The camera stream could not be read.'));
+    };
+    const cancel = () => {
+      cleanup();
+      reject(abortError());
+    };
+    if (signal?.aborted) {
+      cancel();
+      return;
+    }
+    signal?.addEventListener('abort', cancel, { once: true });
+    video.addEventListener('loadedmetadata', check);
+    video.addEventListener('resize', check);
+    video.addEventListener('error', fail);
+    timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('The camera did not provide a video frame in time.'));
+    }, CAMERA_METADATA_TIMEOUT);
+    check();
+  });
+}
+
+function stopStream(stream) {
+  try {
+    stream?.getTracks?.().forEach(track => {
+      try {
+        track.stop();
+      } catch {
+        // Continue releasing the remaining tracks if a browser track has already failed.
+      }
+    });
+  } catch {
+    // A partially initialized stream should not prevent the rest of media cleanup.
+  }
+}
+
+function detachCamera(video, stream) {
+  if (!video) return;
+  try {
+    video.pause();
+  } catch {
+    // The element may already be detached by the browser.
+  }
+  try {
+    if (video.srcObject === stream) video.srcObject = null;
+  } catch {
+    // Some test and embedded media elements do not expose a writable srcObject.
+  }
+}
+
+export async function startCamera({ signal } = {}) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not offer camera access.');
+  throwIfAborted(signal);
+  let stream;
+  let video;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+      audio: false
+    });
+    throwIfAborted(signal);
+    video = document.createElement('video');
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    await waitForAbortable(video.play(), signal);
+    if (!video.videoWidth || !video.videoHeight) await waitForCameraFrame(video, signal);
+    throwIfAborted(signal);
+    return {
+      kind: 'camera',
+      element: video,
+      width: video.videoWidth,
+      height: video.videoHeight,
+      stream,
+      name: 'camera',
+      mirror: true,
+      frames: watchFrames(video)
+    };
+  } catch (error) {
+    detachCamera(video, stream);
+    stopStream(stream);
+    throw error;
+  }
 }
 
 export function releaseMedia(media) {
@@ -161,8 +273,9 @@ export function releaseMedia(media) {
   quick.delete(media);
   dropTexels(media);
   media.frames?.stop?.();
-  media.stream?.getTracks().forEach(track => track.stop());
-  if (media.element?.pause) media.element.pause();
+  stopStream(media.stream);
+  if (media.stream) detachCamera(media.element, media.stream);
+  else if (media.element?.pause) media.element.pause();
   media.player?.dispose();
   if (media.file && media.url) URL.revokeObjectURL(media.url);
 }

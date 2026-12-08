@@ -21,6 +21,17 @@ Front-Series is an independent project. Some catalog assets are adopted from Rea
 
 ### Improved
 
+- Registry-only export dependency projection now preserves wildcard, upper-bound, hyphenated, OR, and prerelease npm range intersections instead of rejecting compatible plans or widening them incorrectly.
+
+- Texture Lab defers its export dialog and encoder interface until export is requested, reducing the initial route payload.
+- Texture Lab cancels superseded camera starts, waits for usable frame dimensions, and always stops partially acquired tracks; rapid media changes no longer leave an unused camera stream active.
+- Texture Lab's browser video fallback now settles only once, detaches failed media, and rejects a source that never exposes a usable duration instead of leaving the player loading indefinitely.
+- When browser session storage is blocked, local media snapshots use a stable, tab-local ephemeral identifier instead of a shared sentinel, preventing tabs from colliding over private IndexedDB records.
+- Production browser acceptance now enforces encoded JavaScript budgets for the standalone workbench, catalogue routes, Texture Lab, and Lanyard.
+- Production browser acceptance opens Texture Lab's real sample video through both the native decoder path and the HTML video fallback, and fails on a loading error instead of checking bundle size alone.
+- Opening the project form defers catalogue descriptions and the registry installation index. ZIP import loads its own reader. Production browser checks cover the new project form's JavaScript budget and a ZIP import followed by export.
+- Malformed JSON imports now have browser regression coverage: the active draft and read-only archive list remain unchanged when validation fails.
+- JSX usage snippets update only matching component tags, including nested tags inside template-literal expressions; regular-expression literals remain untouched, configured strings are preserved, and block-followed regex scans avoid repeated prefix rescans.
 - Project lists read lightweight draft summaries instead of deserializing every edit history. IndexedDB upgrades retain existing drafts; summary repair is best effort, and save/trash/restore updates are atomic.
 - The bilingual README includes desktop and phone captures, explicit development and production commands, export package contents, and links to reproducible checks.
 
@@ -81,12 +92,14 @@ Front-Series 是独立项目，目录中的部分素材采用 React Bits 上游�
 
 ### 改进
 
+- registry-only 导出的依赖计划现在正确保留 npm 通配、上界、连字符、OR 和 prerelease 范围的交集，避免把兼容计划误判为冲突或错误放宽范围。
+
 - 超过 16 MB 的可压缩编辑历史现在可以完成 JSON、ZIP、草稿、迁移和云端同步往返。仍然过大的文档不会覆盖旧备份。账号面板按实际内容显示同步状态，不再把压缩方式误认为编辑。
 - `npm run dev` 默认打开 Front-Series 工作台；独立生产构建只包含工作台素材，不再捎带完整目录、工具和公共 registry。
 - 组件或动效受阻时，静态 HTML 和实施说明与画布一致。编辑器加载后，即使断网或浏览器存储写入失败，仍可下载项目 JSON。
 
 - 全仓 ESLint 检查已通过；修正组件 Hook 依赖并清理失效的 lint 抑制注释。增加本地文档链接与嵌入图片路径检查。
-- 将代码示例 props 注入逻辑独立成模块，并添加针对性回归测试。
+- 将代码示例 props 注入逻辑模块化；更新时仅改动目标 JSX 组件，跳过正则表达式字面量，覆盖模板字符串插值中的嵌套组件，并避免代码块后的正则扫描重复回扫源码前缀。
 - 导出的 React 应用以项目名称作为浏览器标签标题，并对特殊字符进行 HTML 转义。
 - registry 生成兼容大小写敏感文件系统，文档测试夹具兼容不同操作系统。
 - 本机 Git helper 从已校验的目录逐层递归创建缺失 projects root；registry 读写锚定到受检目录并原子替换。失败项目清理会递归验证受控文件清单，遇到未知内容则保留并报告。

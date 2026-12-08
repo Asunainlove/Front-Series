@@ -18,16 +18,16 @@ const stateKey = tool => `${PREFIX}:${tool}:v${VERSION}`;
 
 export function sessionId() {
   const store = storage();
-  if (!store) return 'none';
+  if (!store) return fallbackSessionId();
   try {
     let id = store.getItem(`${PREFIX}:session`);
     if (!id) {
-      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      id = createSessionId();
       store.setItem(`${PREFIX}:session`, id);
     }
     return id;
   } catch {
-    return 'none';
+    return fallbackSessionId();
   }
 }
 
@@ -52,7 +52,22 @@ export function writeSession(tool, value) {
   }
 }
 
+let ephemeralSessionId = null;
 let dbPromise = null;
+
+function createSessionId() {
+  try {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  } catch {
+    // Fall through to a local, non-persistent identifier when crypto is unavailable.
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function fallbackSessionId() {
+  if (!ephemeralSessionId) ephemeralSessionId = `ephemeral-${createSessionId()}`;
+  return ephemeralSessionId;
+}
 
 function openDb() {
   if (dbPromise) return dbPromise;

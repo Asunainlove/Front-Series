@@ -13,13 +13,14 @@ import { unzipSync } from 'fflate';
 import config from '../vite.workspace.config.js';
 import { workbenchHistory } from '../local-git-service/vitePlugin.js';
 import { staticPreview } from '../src/tools/asset-wizard/delivery.js';
-import { exportPackage, readPackage } from '../src/tools/asset-wizard/archive.js';
+import { exportPackage } from '../src/tools/asset-wizard/archive.js';
+import { readPackage } from '../src/tools/asset-wizard/archiveReader.js';
 import { assemblyExamples } from '../src/tools/asset-wizard/studioExample.js';
 import { initial, update, VERSION } from '../src/tools/asset-wizard/model.js';
 import { PROJECT_TYPE_OPTIONS } from '../src/tools/asset-wizard/projectTypes.js';
-import { buildInstallPlan } from '../src/tools/asset-wizard/installPlan.js';
+import { buildInstallPlan, sourceRecordByRegistryId } from '../src/tools/asset-wizard/installPlan.js';
 import { installer } from '../src/tools/asset-wizard/installerTemplate.js';
-import { sourceRecord, sourceRecordByRegistryId } from '../src/tools/asset-wizard/sources.js';
+import { sourceRecord } from '../src/tools/asset-wizard/sources.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'rb-acceptance-'));
@@ -661,6 +662,19 @@ try {
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByText('已作为独立草稿导入', { exact: true }).waitFor();
   await board.locator('.gradient-text__content').filter({ hasText: '已绑定的 TS 渐变' }).waitFor();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'malformed.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"schemaVersion":2,')
+  });
+  await page.getByText('无法读取项目 JSON，请检查文件格式。', { exact: true }).waitFor();
+  await board.locator('.gradient-text__content').filter({ hasText: '已绑定的 TS 渐变' }).waitFor();
+  assert.equal(
+    await page.locator('details').filter({ has: page.locator('summary', { hasText: /只读原始版本归档/ }) }).count(),
+    0,
+    'a malformed import does not create an archive or replace the current project'
+  );
+  log('malformed JSON import preserves the active draft and archive state');
   const v1 = JSON.stringify({ schemaVersion: 1, journal: [{ type: 'start', name: '旧项目', projectType: '作品集' }] });
   await page
     .locator('input[type=file]')

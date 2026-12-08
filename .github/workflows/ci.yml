@@ -58,9 +58,10 @@ jobs:
           npm run test:boot
           npm run test:seo
 
-      - name: Test media and sounds
+      - name: Test media, sessions and sounds
         run: |
           npm run test:media
+          npm run test:session
           npm run test:sounds
 
       - name: Build standalone workbench

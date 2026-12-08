@@ -318,6 +318,8 @@ class ElementPlayer {
   }
 }
 
+const ELEMENT_PLAYER_TIMEOUT = 30000;
+
 const elementPlayer = (url, start) =>
   new Promise((resolve, reject) => {
     const video = document.createElement('video');
@@ -326,23 +328,78 @@ const elementPlayer = (url, start) =>
     video.loop = false;
     video.playsInline = true;
     video.preload = 'auto';
+
+    let settled = false;
+    let waitingForDuration = false;
+    let timeout = 0;
+    const cleanup = () => {
+      clearTimeout(timeout);
+      video.onloadeddata = null;
+      video.onerror = null;
+      video.removeEventListener('durationchange', settleDuration);
+    };
+    const fail = problem => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      } catch {
+        // The source is detached best-effort if the browser rejects teardown.
+      }
+      reject(problem);
+    };
+    const finish = duration => {
+      if (settled) return;
+      if (!Number.isFinite(duration) || duration <= 0) {
+        fail(new Error('This video has no readable duration.'));
+        return;
+      }
+      let player;
+      try {
+        player = new ElementPlayer(video, duration);
+      } catch (problem) {
+        fail(problem);
+        return;
+      }
+      settled = true;
+      cleanup();
+      resolve(player);
+    };
+    const settleDuration = () => {
+      if (!Number.isFinite(video.duration)) return;
+      try {
+        video.currentTime = start;
+      } catch {
+        fail(new Error('This video could not be seeked.'));
+        return;
+      }
+      finish(video.duration);
+    };
     video.onloadeddata = () => {
-      const finish = duration => resolve(new ElementPlayer(video, duration));
+      if (settled) return;
       if (Number.isFinite(video.duration)) {
         finish(video.duration);
         return;
       }
-      const settle = () => {
-        if (!Number.isFinite(video.duration)) return;
-        video.removeEventListener('durationchange', settle);
-        video.currentTime = start;
-        finish(video.duration);
-      };
-      video.addEventListener('durationchange', settle);
-      video.currentTime = 1e9;
+      if (waitingForDuration) return;
+      waitingForDuration = true;
+      video.addEventListener('durationchange', settleDuration);
+      try {
+        video.currentTime = 1e9;
+      } catch {
+        fail(new Error('This video duration could not be determined.'));
+      }
     };
-    video.onerror = () => reject(new Error('This video could not be opened.'));
-    video.src = url;
+    video.onerror = () => fail(new Error('This video could not be opened.'));
+    timeout = setTimeout(() => fail(new Error('This video took too long to become ready.')), ELEMENT_PLAYER_TIMEOUT);
+    try {
+      video.src = url;
+    } catch {
+      fail(new Error('This video could not be opened.'));
+    }
   });
 
 export async function openVideo({ file, url }) {

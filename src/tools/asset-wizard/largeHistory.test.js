@@ -3,7 +3,8 @@ import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import { largeHeadingJournal } from '../../../scripts/fixtures/largeHeadingJournal.mjs';
 import { prepareCloudProject, prepareEditorProject } from './account/project.js';
-import { exportPackage, readPackage } from './archive.js';
+import { exportPackage } from './archive.js';
+import { readPackage } from './archiveReader.js';
 import {
   MAX_DOCUMENT_JSON_BYTES,
   MAX_EXPANDED_DOCUMENT_BYTES,

@@ -102,6 +102,23 @@ test('closing an editor drains its last write; a late open cannot publish or ado
   assert.equal(f.held.size, 0);
 });
 
+test('copy recovery refuses to reuse the original draft ID', async () => {
+  const owner = createDraftOwnership({
+    acquire: async () => ({ status: 'unavailable' }),
+    newId: () => 'original',
+    confirmCopy: () => true
+  });
+
+  await assert.rejects(open(owner, 'original'), /无法创建独立草稿副本/);
+
+  const legacyOwner = createDraftOwnership({
+    acquire: async () => ({ status: 'held', release() {} }),
+    newId: () => 'legacy',
+    confirmCopy: () => true
+  });
+  await assert.rejects(open(legacyOwner, 'legacy', { load: () => ({ copy: true }) }), /无法创建独立草稿副本/);
+});
+
 test('without browser locks only a fresh local ID is writable; an existing original is never silently overwritten', async () => {
   const owner = createDraftOwnership({
     acquire: id => tryDraftLock(id, null),

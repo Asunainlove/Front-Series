@@ -12,13 +12,32 @@ const executablePath =
     path.join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
     path.join(process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe')
   ].find(existsSync);
-const heavyChunks = /^(?:TextureLab|three\.module|LanyardDemo|AnnouncementModal)-/;
+const heavyChunks = /^(?:TextureLab|three\.module|Lanyard(?:Demo)?|AnnouncementModal)-/;
 const dashboard = {
   title: /^Front-Series — 设计素材工作台$/,
   heading: '我的项目',
   ready: '.wb-dashboard-actions .wb-new-project',
   excludes: [heavyChunks, /^(?:WorkbenchEditor|AccountPanel|DraftRecovery|Candidates|Canvas)-/]
 };
+const standalone = [
+  { ...dashboard, route: '/', maxBytes: 128 * 1024 },
+  {
+    ...dashboard,
+    route: '/',
+    name: 'new project form',
+    maxBytes: 224 * 1024,
+    includes: [/^WorkbenchEditor-/],
+    excludes: [
+      heavyChunks,
+      /^(?:AccountPanel|Candidates|Canvas|archive|archiveReader|assemblyRuntime|previewRenderers)-/
+    ],
+    async interact(page) {
+      await page.locator(dashboard.ready).click();
+      await page.getByRole('group', { name: '项目类型', exact: true }).waitFor();
+    }
+  }
+];
+
 const catalogue = [
   {
     route: '/',
@@ -29,18 +48,79 @@ const catalogue = [
     excludes: [heavyChunks]
   },
   { ...dashboard, route: '/asset-wizard', maxBytes: 256 * 1024 },
-  { route: '/tools/texture-lab', title: /^Texture Lab/, ready: '.lab-main', includes: [/^TextureLab-/] },
+  {
+    route: '/tools/texture-lab',
+    title: /^Texture Lab/,
+    ready: '.lab-main',
+    maxBytes: 768 * 1024,
+    includes: [/^TextureLab-/],
+    excludes: [/^ExportDialog-/],
+    async interact(page) {
+      await page.waitForFunction(
+        () =>
+          /video$/.test(document.querySelector('.lab-media-name')?.textContent || '') &&
+          !document.querySelector('.lab-overlay')
+      );
+      assert.equal(
+        await page.locator('.lab-error').count(),
+        0,
+        'Texture Lab default video should load without an error'
+      );
+    }
+  },
+  {
+    route: '/tools/texture-lab',
+    name: 'browser video fallback playback',
+    title: /^Texture Lab/,
+    ready: '.lab-main',
+    maxBytes: 768 * 1024,
+    includes: [/^TextureLab-/],
+    excludes: [/^ExportDialog-/],
+    async beforeLoad(page) {
+      await page.addInitScript(() => {
+        localStorage.setItem('rb-pro-november-2026-release-seen', 'true');
+        Object.defineProperty(window, 'VideoDecoder', { configurable: true, value: undefined });
+      });
+    },
+    async interact(page) {
+      await page.locator('.lab-media-button').click();
+      await page.getByRole('menuitem', { name: 'Grass video', exact: true }).click();
+      await page.waitForFunction(
+        () =>
+          document.querySelector('.lab-media-name')?.textContent === 'Grass video' &&
+          !document.querySelector('.lab-overlay')
+      );
+      assert.equal(
+        await page.locator('.lab-error').count(),
+        0,
+        'Texture Lab fallback video should load without an error'
+      );
+    }
+  },
+  {
+    route: '/tools/texture-lab',
+    name: 'export options on demand',
+    title: /^Texture Lab/,
+    ready: '.lab-main',
+    maxBytes: 768 * 1024,
+    includes: [/^TextureLab-/, /^ExportDialog-/],
+    async interact(page) {
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Export', exact: true }).waitFor();
+    }
+  },
   {
     route: '/components/lanyard',
     title: /^Lanyard/,
     heading: 'Lanyard',
     ready: '.demo-container',
+    maxBytes: 896 * 1024,
     includes: [/^three\.module-/, /^LanyardDemo-/]
   }
 ];
 
 async function checkRoute(page, origin, site, scenario) {
-  const label = `${site} ${scenario.route}`;
+  const label = [site, scenario.route, scenario.name].filter(Boolean).join(' ');
   const errors = [];
   const requested = [];
   page.setDefaultTimeout(60_000);
@@ -55,10 +135,14 @@ async function checkRoute(page, origin, site, scenario) {
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   );
   await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
+  await scenario.beforeLoad?.(page);
   await page.goto(origin + scenario.route, { waitUntil: 'domcontentloaded' });
   // The static catalogue already contains real headings. Wait for the mounted app and its initial imports, not a sleep.
   await page.locator(scenario.ready).waitFor();
   if (scenario.heading) await page.getByRole('heading', { level: 1, name: scenario.heading, exact: true }).waitFor();
+  const announcementClose = page.getByRole('button', { name: 'Close announcement' });
+  if (await announcementClose.isVisible().catch(() => false)) await announcementClose.click();
+  await scenario.interact?.(page);
   await page.waitForLoadState('networkidle');
   const scripts = await page.evaluate(urls => {
     const wanted = new Set(urls);
@@ -79,7 +163,7 @@ async function checkRoute(page, origin, site, scenario) {
     assert.deepEqual(
       files.filter(file => pattern.test(file)),
       [],
-      `${label}: unexpected cold-load chunk`
+      `${label}: unexpected script chunk`
     );
   }
   for (const pattern of scenario.includes ?? []) {
@@ -126,9 +210,7 @@ const browser = await chromium.launch({ headless: true, ...(executablePath ? { e
 try {
   await checkBuild(browser, 'catalogue', process.argv[2] || 'dist', catalogue);
   if (process.argv[3]) {
-    await checkBuild(browser, 'Front-Series standalone', process.argv[3], [
-      { ...dashboard, route: '/', maxBytes: 128 * 1024 }
-    ]);
+    await checkBuild(browser, 'Front-Series standalone', process.argv[3], standalone);
   }
 } finally {
   await browser.close();

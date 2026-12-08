@@ -1,7 +1,4 @@
-import { componentMetadata } from '../../constants/Information.js';
-import { getComponentCatalog } from '../../utils/catalog.js';
-import { registryDependencyLock, registryLock, registrySchemas } from './registryLock.generated.js';
-
+import { registryLock, registrySchemas, registrySourceInfo } from './registryLock.generated.js';
 import { expandSchema } from './registrySchema.js';
 import { registryDependencyId } from './registryIdentity.js';
 
@@ -9,32 +6,20 @@ import { registryDependencyId } from './registryIdentity.js';
 export const upstreamRevision = 'd01aa914dcbe76da8b2923ebf872b5c8b1066e4c';
 export const license = 'MIT + Commons Clause';
 export const licenseUrl = 'https://github.com/DavidHDev/react-bits/blob/' + upstreamRevision + '/LICENSE.md';
-const labels = new Map(getComponentCatalog().map(item => [item.key, item.name]));
-export const sources = Object.entries(componentMetadata).filter(([id]) => Object.hasOwn(registryLock,id)).map(([sourceId, m]) => ({
-  sourceId, name: labels.get(sourceId) || m.name, registryName: m.name, category: m.category,
-  docsUrl: m.docsUrl, path: new URL(m.docsUrl).pathname, variants: Object.keys(registryLock[sourceId]),
-  description: m.description
-}));
-const lookup = new Map(sources.map(item => [item.sourceId, item]));
+export const sources = Object.entries(registrySourceInfo).map(
+  ([sourceId, { registryName, name = registryName, category, docsUrl }]) => ({
+    sourceId,
+    name,
+    registryName,
+    category,
+    docsUrl,
+    path: new URL(docsUrl).pathname,
+    variants: Object.keys(registryLock[sourceId])
+  })
+);
+const lookup = new Map(sources.map(source => [source.sourceId, source]));
 export const sourceFor = id => lookup.get(id);
-const registryLookup = new Map();
-for (const [sourceId, metadata] of Object.entries(componentMetadata)) {
-  for (const variant of Object.keys(registryLock[sourceId] || {})) registryLookup.set(metadata.name + '-' + variant, {sourceId, variant});
-}
-export function sourceRecordByRegistryId(value) {
-  const registryId=registryDependencyId(value), ref=registryId && registryLookup.get(registryId);
-  if(ref)return sourceRecord(ref.sourceId, ref.variant);
-  const projection=registryId && registryDependencyLock[registryId];
-  if(!projection)return null;
-  const match=registryId.match(/-(JS|TS)(?:-(CSS|TW))?$/);
-  const sourceVariant=match ? match[1]+(match[2] ? '-'+match[2] : '') : 'JS';
-  const pinnedUrl='https://raw.githubusercontent.com/DavidHDev/react-bits/'+upstreamRevision+'/public/r/'+registryId+'.json';
-  return {sourceId:'registry/'+registryId,sourceVariant,sourceVersion:upstreamRevision,licenseStatus:license,licenseUrl,
-    distributionStatus:'registry-link',registryId,registryUrl:'https://reactbits.dev/r/'+registryId+'.json',pinnedUrl,
-    title:projection.title,integrity:projection.fingerprint,fingerprint:projection.fingerprint,entry:projection.entry,
-    dependencies:[...(projection.dependencies||[])],registryDependencies:[...(projection.registryDependencies||[])],schema:null,
-    installCommand:'npx shadcn add '+pinnedUrl,docsUrl:'https://reactbits.dev/r/'+registryId+'.json',sourceSnapshot:null};
-}
+
 const validRevision = value => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 const validIntegrity = value => typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
 const validEntry = value => typeof value === 'string' && value.length <= 240 && /^[A-Za-z0-9_./-]+\.(?:jsx?|tsx?)$/.test(value) &&

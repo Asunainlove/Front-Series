@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assemblyExamples, createStudioExample } from './studioExample.js';
-import { readPackage, exportPackage } from './archive.js';
+import { exportPackage } from './archive.js';
+import { readPackage } from './archiveReader.js';
 import { appFiles } from './exportApp.js';
 import { transformWithOxc } from 'vite';
 import { previewForSlot } from './assemblyRuntime.js';

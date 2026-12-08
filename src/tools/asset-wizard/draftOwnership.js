@@ -30,6 +30,12 @@ export function createDraftOwnership({ acquire = tryDraftLock, newId = newWorksp
   function checkLive() {
     if (closed) throw cancelOpen('工作区已关闭。');
   }
+  async function claimCopy(sourceId) {
+    const copyId = newId();
+    if (copyId === sourceId) throw Error('无法创建独立草稿副本，原草稿未更改。');
+    return claim(copyId, true);
+  }
+
   async function claim(id, fresh) {
     if (current?.id === id) return current;
     const result = await acquire(id);
@@ -41,7 +47,7 @@ export function createDraftOwnership({ acquire = tryDraftLock, newId = newWorksp
     if (!confirmCopy(`${reason}打开独立副本继续编辑？原草稿不会被覆盖。`)) {
       throw cancelOpen('已取消打开，原草稿未更改。');
     }
-    return claim(newId(), true);
+    return claimCopy(id);
   }
 
   return {
@@ -60,7 +66,7 @@ export function createDraftOwnership({ acquire = tryDraftLock, newId = newWorksp
         if (result.copy && candidate.id === id) {
           if (candidate !== previous) candidate.release();
           candidate = null;
-          candidate = await claim(newId(), true);
+          candidate = await claimCopy(id);
           checkLive();
         }
         await beforeAdopt(result, candidate.id);

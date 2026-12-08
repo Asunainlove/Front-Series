@@ -18,7 +18,7 @@ for (const id of Object.keys(modules)) {
   const source=sourceFor(id),schema=sourceRecord(id).schema;
   const role=({Backgrounds:'background',TextAnimations:'heading',Micro:'control'})[source.category]||'card';
   const fields=schema.fields.map(f=>f.key==='text' && f.initial==='' ? {...f,initial:'让想法成形'} : f);
-  entries.push(recipe({sourceId:id, kind:'component', roles:[role], description:source.description, fields}));
+  entries.push(recipe({sourceId:id, kind:'component', roles:[role], fields}));
 }
 const lookup = new Map(entries.map(item => [item.sourceId,item]));
 export const getAdapter = id => lookup.get(id);

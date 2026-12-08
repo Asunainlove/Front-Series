@@ -19,6 +19,7 @@ import {
 } from './workbench-draft-e2e.mjs';
 import { previewEntries } from '../src/tools/asset-wizard/previewEntries.generated.js';
 import { exportPackage } from '../src/tools/asset-wizard/archive.js';
+import { readPackage } from '../src/tools/asset-wizard/archiveReader.js';
 import { restore } from '../src/tools/asset-wizard/model.js';
 import { galleries } from '../src/tools/asset-wizard/galleryCatalog.js';
 import { demoPhotos } from '../src/tools/asset-wizard/workbenchMedia.js';
@@ -548,6 +549,21 @@ async function verifyShelfImport(page) {
   await page.getByRole('heading', { name: '装配与交付', exact: true }).waitFor();
   await page.getByText('已作为独立草稿导入', { exact: true }).waitFor();
   await page.locator('.wb-final[data-device="phone"]').getByRole('searchbox', { name: '搜索内容' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  const requested = scriptRequests.get(page);
+  const exportChunk = /\/archive-[^/]+\.js$/;
+  assert.ok([...requested].some(file => /\/archiveReader-[^/]+\.js$/.test(file)));
+  assert.ok(![...requested].some(file => exportChunk.test(file)), 'ZIP import does not load the ZIP exporter');
+
+  const [exported] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '导出完整 ZIP 素材包', exact: true }).click()
+  ]);
+  assert.equal(exported.suggestedFilename(), 'workbench.zip');
+  assert.ok([...requested].some(file => exportChunk.test(file)), 'ZIP export loads its own module');
+  const restored = await readPackage(new Uint8Array(await fs.readFile(await exported.path())));
+  assert.deepEqual(restored.journal, studio.journal);
+
   await home.click();
   const imported = page.locator('.wb-project-open').filter({ hasText: studio.state.project.name });
   await imported.waitFor();

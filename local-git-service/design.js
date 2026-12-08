@@ -3,7 +3,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { createHash, randomUUID } from 'node:crypto';
 import { restore } from '../src/tools/asset-wizard/model.js';
-import { packageFiles, PACKAGE_PATHS } from '../src/tools/asset-wizard/archive.js';
+import { packageFiles } from '../src/tools/asset-wizard/archive.js';
+import { PACKAGE_PATHS } from '../src/tools/asset-wizard/archiveFormat.js';
 
 export function designFiles(document){
   if (!document || !Array.isArray(document.journal)) throw Error('Missing design journal');

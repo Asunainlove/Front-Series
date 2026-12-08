@@ -7,6 +7,7 @@ import { newWorkspaceId } from './workspaceIdentity.js';
 import { uuid } from './uuid.js';
 import { expandJournalDocument, MAX_DOCUMENT_JSON_BYTES } from './documentCodec.js';
 import { download } from './download.js';
+import { PACKAGE_LIMIT } from './archiveFormat.js';
 import { manifest } from './projectManifest.js';
 
 function restoreImported(document) {
@@ -125,11 +126,11 @@ export default function DraftRecovery({
     return run(async () => {
       setProposed(null);
       const zip = /\.zip$/i.test(file.name);
-      if (file.size > 16 * 1024 * 1024) throw Error('素材包超过 16 MB');
+      if (file.size > PACKAGE_LIMIT) throw Error('素材包超过 16 MB');
       if (!zip && file.size > MAX_DOCUMENT_JSON_BYTES) throw Error('项目 JSON 超过安全上限。');
       const document = validateDocument(
         zip
-          ? await (await import('./archive.js')).readPackageDocument(new Uint8Array(await file.arrayBuffer()))
+          ? await (await import('./archiveReader.js')).readPackageDocument(new Uint8Array(await file.arrayBuffer()))
           : JSON.parse(await file.text())
       );
       const diff = compareProject(document);

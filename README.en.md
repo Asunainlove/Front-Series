@@ -1,10 +1,10 @@
 <div align="center">
   <img src="src/assets/front-series-mark.svg" width="64" height="64" alt="Front-Series mark" />
   <h1>Front-Series</h1>
-  <p><strong>Compose responsive pages in the browser. Hand off a React project that runs on its own.</strong></p>
-  <p>Front-Series is a local-first design workbench. Desktop, tablet, and phone share components and motion, but keep separate layouts. Edit and export without an account.</p>
+  <p><strong>Go from interface assets to a runnable React project—compose, lay out, and hand off in the browser.</strong></p>
+  <p>Front-Series is a local-first visual workbench. Projects keep explicit component and motion bindings alongside independent desktop, tablet, and phone layouts. Edit, save, and export without an account.</p>
   <p><a href="#quick-start">Run locally</a> · <a href="#try-an-example">Try an example</a> · <a href="#exports-and-handoff">Explore the exports</a> · <a href="ARCHITECTURE.md#english">Architecture</a> · <a href="README.md">简体中文</a></p>
-  <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status for main" /></a> <img src="https://img.shields.io/badge/Node.js-22.21%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22.21 or newer" /> <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19" /> <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" alt="Vite 8" /></p>
+  <p><a href="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml"><img src="https://github.com/Asunainlove/Front-Series/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status for main" /></a> <img src="https://img.shields.io/badge/Node.js-22.21%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22.21 or newer" /> <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19" /> <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" alt="Vite 8" /> <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-1f2937" alt="MIT plus Commons Clause license" /></a></p>
 </div>
 
 <p align="center"><a href="docs/workbench-gallery/examples-nine-desktop.png"><img src="docs/workbench-gallery/front-series-workbench.webp" width="900" alt="The Front-Series example gallery with an interaction console, a storefront, and a reading list that open as editable projects" /></a></p>
@@ -21,6 +21,41 @@
 | Preserve and hand off work | Local autosave and full edit history work without an account. Cloud sync is explicit; JSON, static HTML, and a complete React ZIP serve different handoff needs.                 |
 
 **Independent product, independent repository.** Clone, run, and deploy Front-Series on its own. The default entry is its workbench; no separate source checkout or third-party API key is required. Asset provenance and license details remain visible in project records and export manifests.
+
+## Workflow at a glance
+
+```mermaid
+flowchart LR
+    Project["Project draft"] --> Assets["Component and motion assets"]
+    Assets --> Binding["Explicit page-slot bindings"]
+    Binding --> Layout["Independent desktop · tablet · phone layouts"]
+    Layout --> Check["Shared preview checks"]
+    Layout --> Backup["Project JSON · edit history"]
+    Check --> Snapshot["Static HTML · implementation brief"]
+    Layout --> App["Standalone React ZIP"]
+```
+
+The same project can remain editable or be packaged for review, recovery, or developer handoff.
+
+## Clone and render directly
+
+Front-Series is an **independent repository with its own entry point and frontend**. You do not need to clone React Bits first, configure an API key, or start a third-party service. After `npm ci`, either command below renders the Front-Series workbench directly:
+
+| Mode        | Command                                | Best for                                             |
+| ----------- | -------------------------------------- | ---------------------------------------------------- |
+| Development | `npm run dev`                          | Vite hot updates while working on the React frontend |
+| Production  | `npm run build:workspace && npm start` | Verifying the built frontend behind one HTTP origin  |
+
+The default pages are **我的项目** (Project dashboard) and **装配示例** (Example gallery). Drafts, responsive canvas, asset previews, and exports run from this repository; React Bits is recorded only as the public source of some assets, not as a runtime checkout.
+
+## Stack and boundaries
+
+| Layer              | Implementation                                                                 |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Frontend           | React 19 · Vite 8 · responsive workbench                                       |
+| State and recovery | replayable edit history · IndexedDB drafts · localStorage snapshots            |
+| Delivery           | JSON backup · static HTML · standalone React app in `workbench.zip`            |
+| Optional services  | Node.js HTTP workbench · SQLite sync · local Git history and read-only sharing |
 
 ## Quick start
 
@@ -118,7 +153,10 @@ The exported app requires Node.js 22.12.0 or newer. It installs the selected ups
 | Check                                                                    | Command                                                                            |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | Workbench model, journal replay, examples, and ZIP round-trips           | `npm run test:workbench`                                                           |
+| JSX prop injection and code snippet generation                           | `npm run test:code-injection`                                                      |
+| Texture Lab camera lifecycle and session isolation                       | `npm run test:media`, `npm run test:session`                                       |
 | Local Git history, SQLite service, and read-only sharing                 | `npm run test:local-git-service` and `npm run test:workspace-service`              |
+| npm dependency vulnerability audit                                       | `npm run audit:security`                                                           |
 | Production UI, responsive canvas, offline backups, and download replay   | `npm run build:workspace`, then `npm run test:workbench:preview -- dist-workspace` |
 | Authored content and search navigation in a React app built from its ZIP | `npm run test:workbench:export`                                                    |
 | Legacy database upgrades, summary repair, and save rollback              | `npm run test:workbench:storage`                                                   |
@@ -126,7 +164,7 @@ The exported app requires Node.js 22.12.0 or newer. It installs the selected ups
 
 Browser checks require Chrome or Chromium; set `WORKBENCH_CHROME` to select an executable. See the [CI workflow](.github/workflows/ci.yml) for the full check list and the [architecture guide](ARCHITECTURE.md#english) for module and service boundaries.
 
-The standalone dashboard has a **128 KiB** initial JavaScript budget. CI serves the production build and counts same-origin scripts on a cold visit once the project dashboard is ready. The companion catalogue is measured separately. See [performance checks and commands](ARCHITECTURE.md#performance-checks).
+The standalone workbench budgets **128 KiB** for the project dashboard and **224 KiB** through the new project form, including the dashboard. The companion catalogue budgets **256 KiB** each for its homepage and asset workbench; Texture Lab and Lanyard are capped at **768 KiB** and **896 KiB**. CI measures encoded same-origin script responses in a browser against production builds. See [performance checks and commands](ARCHITECTURE.md#performance-checks).
 
 ## Attribution and licensing
 

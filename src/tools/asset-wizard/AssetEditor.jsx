@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { componentMetadata } from '../../constants/Information.js';
 import { uid } from './model.js';
 import { LOCAL, ROLES } from './assetDomain.js';
 import { getAdapter, getReference } from './catalog.js';
@@ -99,6 +100,7 @@ export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent, lib
   const adapter = variant === 'JS-CSS' && (!asset || asset.previewStatus === 'adapter-ready') ? candidateAdapter : null;
   const linkOnly = asset?.previewStatus === 'installable-link';
   const def = definition(id, variant);
+  const description = def.description ?? componentMetadata[id]?.description;
   const [name, setName] = useState(asset?.name || def.name),
     [props, setProps] = useState(asset?.props || def.defaultProps),
     [take, setTake] = useState(0),
@@ -152,8 +154,8 @@ export function AssetEditor({ id, asset, mod, send, close, onCompareCurrent, lib
           </PreviewBoundary>
         </div>
       )}
-      {!linkOnly && <p>{def.description}</p>}
-      {linkOnly && <p className="wb-link-note">{asset?.archiveOnly ? '这是保留的旧 registry 版本；工作台不会加载或执行历史上游代码。' : def.description + ' · 安装后才会运行上游组件；链接不嵌入工作台执行。'}</p>}
+      {!linkOnly && <p>{description}</p>}
+      {linkOnly && <p className="wb-link-note">{asset?.archiveOnly ? '这是保留的旧 registry 版本；工作台不会加载或执行历史上游代码。' : description + ' · 安装后才会运行上游组件；链接不嵌入工作台执行。'}</p>}
       {linkOnly && !adapter && !asset?.archiveOnly && (
         <fieldset>
           <legend>可绑定的语义槽位</legend>
