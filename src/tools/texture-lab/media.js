@@ -100,7 +100,7 @@ export async function loadImage(src, extra = {}, { texels: wanted = false } = {}
 }
 
 export async function loadVideo(src, extra = {}) {
-  const player = await openVideo({ file: extra.file, url: src });
+  const player = await openVideo({ file: extra.file, url: src, preferNative: Boolean(extra.sample) });
   return {
     kind: 'video',
     player,

@@ -402,36 +402,49 @@ const elementPlayer = (url, start) =>
     }
   });
 
-export async function openVideo({ file, url }) {
-  if (typeof VideoDecoder !== 'undefined') {
-    let input = null;
-    try {
-      const mb = await import('mediabunny');
-      input = new mb.Input({ source: file ? new mb.BlobSource(file) : new mb.UrlSource(url), formats: mb.ALL_FORMATS });
-      const track = await input.getPrimaryVideoTrack();
-      if (track && (await track.canDecode())) {
-        const duration = await input.computeDuration();
-        const sink = new mb.VideoSampleSink(track);
-        const first = await sink.getSample(await track.getFirstTimestamp());
-        if (first && duration > 0) {
-          const player = new FramePlayer({
-            input,
-            sink,
-            duration,
-            width: track.displayWidth,
-            height: track.displayHeight,
-            rotation: track.rotation || 0
-          });
-          player.present(first);
-          return player;
-        }
-        first?.close();
+async function framePlayer({ file, url }) {
+  if (typeof VideoDecoder === 'undefined') return null;
+  let input = null;
+  try {
+    const mb = await import('mediabunny');
+    input = new mb.Input({ source: file ? new mb.BlobSource(file) : new mb.UrlSource(url), formats: mb.ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    if (track && (await track.canDecode())) {
+      const duration = await input.computeDuration();
+      const sink = new mb.VideoSampleSink(track);
+      const first = await sink.getSample(await track.getFirstTimestamp());
+      if (first && duration > 0) {
+        const player = new FramePlayer({
+          input,
+          sink,
+          duration,
+          width: track.displayWidth,
+          height: track.displayHeight,
+          rotation: track.rotation || 0
+        });
+        player.present(first);
+        return player;
       }
-    } catch {
-      input?.dispose?.();
-      input = null;
+      first?.close();
     }
+  } catch {
     input?.dispose?.();
+    input = null;
   }
-  return elementPlayer(url, 0);
+  input?.dispose?.();
+  return null;
+}
+
+export async function openVideo({ file, url, preferNative = false }) {
+  if (preferNative) {
+    try {
+      return await elementPlayer(url, 0);
+    } catch (nativeError) {
+      const player = await framePlayer({ file, url });
+      if (player) return player;
+      throw nativeError;
+    }
+  }
+  if (typeof VideoDecoder === 'undefined') return elementPlayer(url, 0);
+  return (await framePlayer({ file, url })) || elementPlayer(url, 0);
 }

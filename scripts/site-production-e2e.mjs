@@ -52,7 +52,7 @@ const catalogue = [
     route: '/tools/texture-lab',
     title: /^Texture Lab/,
     ready: '.lab-main',
-    maxBytes: 768 * 1024,
+    maxBytes: 640 * 1024,
     includes: [/^TextureLab-/],
     excludes: [/^ExportDialog-/],
     async interact(page) {
@@ -73,7 +73,7 @@ const catalogue = [
     name: 'browser video fallback playback',
     title: /^Texture Lab/,
     ready: '.lab-main',
-    maxBytes: 768 * 1024,
+    maxBytes: 640 * 1024,
     includes: [/^TextureLab-/],
     excludes: [/^ExportDialog-/],
     async beforeLoad(page) {

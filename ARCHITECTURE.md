@@ -89,7 +89,7 @@ npm run build
 npm run test:site:production:e2e -- dist dist-workspace
 ```
 
-Each scenario starts in a fresh browser context. The test waits for live controls and compares script requests with browser resource timings. The budgets count encoded JavaScript response bodies. The standalone dashboard (`/`) has a 128 KiB budget. Clicking **New project** and waiting for the blank form has a 224 KiB cumulative budget, including the dashboard. The companion catalogue (`/` and `/asset-wizard`) has a 256 KiB budget per route; Texture Lab and Lanyard are capped at 768 KiB and 896 KiB respectively. Texture Lab is measured both on initial load and after opening its on-demand export dialog. Each budget sums encoded same-origin JavaScript responses actually loaded by its production browser scenario.
+Each scenario starts in a fresh browser context. The test waits for live controls and compares script requests with browser resource timings. The budgets count encoded JavaScript response bodies. The standalone dashboard (`/`) has a 128 KiB budget. Clicking **New project** and waiting for the blank form has a 224 KiB cumulative budget, including the dashboard. The companion catalogue (`/` and `/asset-wizard`) has a 256 KiB budget per route; Texture Lab has a 640 KiB initial-load budget and a 768 KiB budget after opening export options, while Lanyard is capped at 896 KiB. Each budget sums encoded same-origin JavaScript responses actually loaded by its production browser scenario.
 
 `npm run bench:workbench:export` times React source, static HTML, and brief generation for 1,000 slots reusing one saved asset. `npm run bench:workbench:undo` compares complete history replay with the bounded undo window. `npm run bench:workbench:persistence` measures serialization, compression, and autosave for 12,002- and 26,002-action histories. Benchmarks report repeated-run medians in one process. The undo cache retains at most 16 recent states and is enabled only when the estimated state footprint is at most 512 KiB; these figures are not universal device-performance guarantees.
 
@@ -180,6 +180,6 @@ npm run build
 npm run test:site:production:e2e -- dist dist-workspace
 ```
 
-每个场景使用新的浏览器上下文。验收等待真实控件出现，再把浏览器资源计时记录与脚本请求逐一核对。预算按编码后的 JavaScript 响应体计算。独立工作台的项目列表 `/` 预算为 128 KiB，点击「新建项目」并等待空白表单就绪的累计预算为 224 KiB，包含项目列表的脚本。配套目录站 `/` 与 `/asset-wizard` 各为 256 KiB；Texture Lab 与 Lanyard 分别为 768 KiB 和 896 KiB；Texture Lab 在初次访问和打开按需导出对话框后都会测量。每项预算均按对应生产路由实际加载的同源脚本编码响应体累计。
+每个场景使用新的浏览器上下文。验收等待真实控件出现，再把浏览器资源计时记录与脚本请求逐一核对。预算按编码后的 JavaScript 响应体计算。独立工作台的项目列表 `/` 预算为 128 KiB，点击「新建项目」并等待空白表单就绪的累计预算为 224 KiB，包含项目列表的脚本。配套目录站 `/` 与 `/asset-wizard` 各为 256 KiB；Texture Lab 初次访问预算为 640 KiB，打开导出选项后为 768 KiB；Lanyard 为 896 KiB。每项预算均按对应生产路由实际加载的同源脚本编码响应体累计。
 
 `npm run bench:workbench:export` 测量 1,000 个槽位复用同一资产时，生成 React 文件、静态 HTML 和实施说明的耗时；`npm run bench:workbench:undo` 对比完整历史重放与有界撤销窗口；`npm run bench:workbench:persistence` 测量 12,002 与 26,002 条操作历史的序列化、压缩及自动保存耗时。基准在同一进程内多次运行并报告中位数；撤销缓存最多保留 16 个近期状态，并仅对估算不超过 512 KiB 的小型状态启用，不等同于所有设备上的性能承诺。

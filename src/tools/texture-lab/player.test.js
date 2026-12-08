@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openVideo } from './player.js';
 
-function installVideoEnvironment(t, { duration = 4, frameCallbackError = false } = {}) {
+function installVideoEnvironment(t, { duration = 4, frameCallbackError = false, decoder } = {}) {
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
   const originalDecoder = Object.getOwnPropertyDescriptor(globalThis, 'VideoDecoder');
   const created = [];
@@ -84,7 +84,7 @@ function installVideoEnvironment(t, { duration = 4, frameCallbackError = false }
       }
     }
   });
-  Object.defineProperty(globalThis, 'VideoDecoder', { configurable: true, value: undefined });
+  Object.defineProperty(globalThis, 'VideoDecoder', { configurable: true, value: decoder });
   t.after(() => {
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete globalThis.document;
@@ -94,6 +94,15 @@ function installVideoEnvironment(t, { duration = 4, frameCallbackError = false }
 
   return { created };
 }
+
+test('curated samples prefer native playback even when WebCodecs is available', async t => {
+  const { created } = installVideoEnvironment(t, { decoder: class VideoDecoder {} });
+  const player = await openVideo({ url: '/sample.mp4', preferNative: true });
+
+  assert.equal(player.video, created[0]);
+  assert.equal(player.duration, 4);
+  player.dispose();
+});
 
 test('fallback video loader removes pending handlers after opening and ignores duplicate loadeddata', async t => {
   const { created } = installVideoEnvironment(t);
