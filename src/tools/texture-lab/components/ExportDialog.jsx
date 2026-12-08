@@ -191,6 +191,7 @@ export default function ExportDialog({
   useEffect(() => () => result?.url && URL.revokeObjectURL(result.url), [result]);
 
   useEffect(() => {
+    if (tab !== 'video' || isCamera || support) return undefined;
     let alive = true;
     videoSupport().then(value => {
       if (alive) setSupport(value);
@@ -198,7 +199,7 @@ export default function ExportDialog({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tab, isCamera, support]);
 
   const run = useCallback(async (task, name) => {
     const controller = new AbortController();
@@ -657,7 +658,7 @@ export default function ExportDialog({
                         type="button"
                         className="bs-export bs-wide-button"
                         onClick={exportVideo}
-                        disabled={unsupported}
+                        disabled={!support || unsupported}
                       >
                         <Icon icon={Video01Icon} />
                         <span>Render video</span>

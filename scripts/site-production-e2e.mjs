@@ -101,11 +101,35 @@ const catalogue = [
     name: 'export options on demand',
     title: /^Texture Lab/,
     ready: '.lab-main',
+    maxBytes: 600 * 1024,
+    includes: [/^TextureLab-/, /^ExportDialog-/],
+    async interact(page) {
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Export', exact: true }).waitFor();
+    }
+  },
+  {
+    route: '/tools/texture-lab',
+    name: 'video codec support loads on demand',
+    title: /^Texture Lab/,
+    ready: '.lab-main',
+    minBytes: 650 * 1024,
     maxBytes: 768 * 1024,
     includes: [/^TextureLab-/, /^ExportDialog-/],
     async interact(page) {
       await page.getByRole('button', { name: 'Export', exact: true }).click();
       await page.getByRole('dialog', { name: 'Export', exact: true }).waitFor();
+      await page.getByRole('group', { name: 'Export as' }).getByRole('button', { name: 'Video', exact: true }).click();
+      await page.getByRole('button', { name: 'Render video', exact: true }).waitFor();
+      await page.waitForFunction(() => {
+        const button = [...document.querySelectorAll('button')].find(
+          item => item.textContent.trim() === 'Render video'
+        );
+        const unsupported = [...document.querySelectorAll('.bs-xp-error')].some(item =>
+          item.textContent.includes('Video export needs a recent version')
+        );
+        return Boolean(button && (!button.disabled || unsupported));
+      });
     }
   },
   {
@@ -176,6 +200,12 @@ async function checkRoute(page, origin, site, scenario) {
     );
   }
   const bytes = scripts.reduce((total, item) => total + item.bytes, 0);
+  if (scenario.minBytes !== undefined) {
+    assert.ok(
+      bytes >= scenario.minBytes,
+      `${label}: ${bytes} encoded JS bytes are below ${scenario.minBytes}: ${files.join(', ')}`
+    );
+  }
   if (scenario.maxBytes !== undefined) {
     assert.ok(
       bytes <= scenario.maxBytes,

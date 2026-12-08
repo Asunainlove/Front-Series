@@ -1,6 +1,8 @@
 import { Engine } from '../engine/engine';
 import { EFFECTS } from '../effects';
 import { mediaFrame, primeImage } from '../media';
+import { videoSupport } from './videoSupport.js';
+export { videoSupport };
 
 export const even = value => Math.max(2, Math.round(value / 2) * 2);
 
@@ -132,14 +134,6 @@ export async function renderStill({
   } finally {
     engine.dispose();
   }
-}
-
-export async function videoSupport() {
-  if (typeof VideoEncoder === 'undefined') return { mp4: false, webm: false };
-  const { canEncodeVideo } = await import('mediabunny');
-  const probe = codec => canEncodeVideo(codec, { width: 1280, height: 720 }).catch(() => false);
-  const [avc, vp9] = await Promise.all([probe('avc'), probe('vp9')]);
-  return { mp4: avc, webm: vp9 };
 }
 
 export async function renderVideoFromVideo({
