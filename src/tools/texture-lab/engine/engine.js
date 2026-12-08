@@ -1,4 +1,5 @@
 import { HEADER, VERTEX } from './glsl';
+import { createRenderTargetScope } from './renderTargetScope.js';
 
 const MIX_SHADER = `
 uniform sampler2D uBase;
@@ -458,7 +459,7 @@ export class Engine {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  context({ width, height, time, frame }) {
+  context({ width, height, time, frame }, targets = createRenderTargetScope(this)) {
     const engine = this;
     const unit = Math.max(width, height) / 1000;
     return {
@@ -471,12 +472,12 @@ export class Engine {
       unit,
       preview: engine.preview,
       px: value => Math.max(1, Math.round(value * unit)),
-      target: (w = width, h = height, options) => engine.target(w, h, options),
-      release: target => engine.release(target),
+      target: (w = width, h = height, options) => targets.target(w, h, options),
+      release: target => targets.release(target),
       mipmap: target => engine.mipmap(target),
       shared: (name, create) => engine.shared(name, create),
       pass(name, body, { input, target, size, uniforms = {}, textures = {} } = {}) {
-        const out = target === undefined ? engine.target(size?.[0] ?? width, size?.[1] ?? height) : target;
+        const out = target === undefined ? targets.target(size?.[0] ?? width, size?.[1] ?? height) : target;
         const w = out ? out.width : (size?.[0] ?? width);
         const h = out ? out.height : (size?.[1] ?? height);
         engine.draw(engine.program(name, body), {
@@ -515,124 +516,136 @@ export class Engine {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    const ctx = this.context({ width: w, height: h, time, frame });
-    const owned = new Set();
+    const targets = createRenderTargetScope(this);
+    const ctx = this.context({ width: w, height: h, time, frame }, targets);
     let base = this.source;
-    const turns = ((Math.round((rotation || 0) / 90) % 4) + 4) % 4 | 0;
-    const mirrored = Boolean(mirror) !== Boolean(flip);
-    if (mirrored || turns || this.source.width !== w || this.source.height !== h) {
-      const caching = this.usePrefix && !this.collecting;
-      const held = this.held;
-      const fresh =
-        caching &&
-        held &&
-        held.version === this.sourceVersion &&
-        held.target.width === w &&
-        held.target.height === h &&
-        held.turns === turns &&
-        held.mirrored === mirrored;
-      if (fresh) base = held.target;
-      else {
-        if (caching && held) {
-          this.held = null;
-          this.release(held.target);
-        }
-        base = ctx.pass('resample', RESAMPLE_SHADER, {
-          input: this.source,
-          target: this.target(w, h, { float: false }),
-          uniforms: { uMirror: mirrored ? 1 : 0, uTurns: turns }
-        });
-        if (caching) this.held = { target: base, version: this.sourceVersion, turns, mirrored };
-        else owned.add(base);
-      }
-    } else if (this.held) {
-      this.release(this.held.target);
-      this.held = null;
-    }
     let current = base;
     let kept = null;
-
-    if (!original) {
-      let fixed = 0;
-      if (this.usePrefix && !this.collecting) {
-        while (fixed < layers.length && isStatic(layers[fixed], effects)) fixed += 1;
+    try {
+      const turns = ((Math.round((rotation || 0) / 90) % 4) + 4) % 4 | 0;
+      const mirrored = Boolean(mirror) !== Boolean(flip);
+      if (mirrored || turns || this.source.width !== w || this.source.height !== h) {
+        const caching = this.usePrefix && !this.collecting;
+        const held = this.held;
+        const fresh =
+          caching &&
+          held &&
+          held.version === this.sourceVersion &&
+          held.target.width === w &&
+          held.target.height === h &&
+          held.turns === turns &&
+          held.mirrored === mirrored;
+        if (fresh) base = held.target;
+        else {
+          if (caching && held) {
+            this.held = null;
+            this.release(held.target);
+          }
+          base = ctx.pass('resample', RESAMPLE_SHADER, {
+            input: this.source,
+            target: ctx.target(w, h, { float: false }),
+            uniforms: { uMirror: mirrored ? 1 : 0, uTurns: turns }
+          });
+          if (caching) this.held = { target: base, version: this.sourceVersion, turns, mirrored };
+        }
+      } else if (this.held) {
+        this.release(this.held.target);
+        this.held = null;
       }
-      const cache = this.prefix;
-      const reusable =
-        cache &&
-        cache.version === this.sourceVersion &&
-        cache.width === w &&
-        cache.height === h &&
-        cache.turns === turns &&
-        cache.mirrored === mirrored &&
-        cache.layers.length <= fixed &&
-        cache.layers.every((layer, index) => layer === layers[index]);
-      let start = 0;
-      if (reusable) {
-        kept = cache.target;
-        current = kept;
-        start = cache.layers.length;
-      } else if (cache) this.dropPrefix();
-      let volatile = false;
-      for (let index = start; index < layers.length; index += 1) {
-        const layer = layers[index];
-        const effect = effects[layer.type];
-        if (layer.visible && effect && layer.mix > 0) {
-          if (!this.layerState.has(layer.id)) this.layerState.set(layer.id, { type: layer.type });
-          const state = this.layerState.get(layer.id);
-          const output = effect.render(ctx, current, layer.params, state);
-          if (state.volatile) volatile = true;
-          if (output && output !== current) {
-            let next = output;
-            const blend = Math.max(0, BLEND_MODES.indexOf(layer.blend || 'normal'));
-            if (layer.mix < 1 || blend > 0) {
-              next = ctx.pass('layer-mix', MIX_SHADER, {
-                input: output,
-                textures: { uBase: current },
-                uniforms: { uMix: layer.mix, uBlend: blend }
-              });
-              this.release(output);
+      if (!original) {
+        let fixed = 0;
+        if (this.usePrefix && !this.collecting) {
+          while (fixed < layers.length && isStatic(layers[fixed], effects)) fixed += 1;
+        }
+        const cache = this.prefix;
+        const reusable =
+          cache &&
+          cache.version === this.sourceVersion &&
+          cache.width === w &&
+          cache.height === h &&
+          cache.turns === turns &&
+          cache.mirrored === mirrored &&
+          cache.layers.length <= fixed &&
+          cache.layers.every((layer, index) => layer === layers[index]);
+        let start = 0;
+        if (reusable) {
+          kept = cache.target;
+          current = kept;
+          start = cache.layers.length;
+        } else if (cache) this.dropPrefix();
+        let volatile = false;
+        for (let index = start; index < layers.length; index += 1) {
+          const layer = layers[index];
+          const effect = effects[layer.type];
+          if (layer.visible && effect && layer.mix > 0) {
+            if (!this.layerState.has(layer.id)) this.layerState.set(layer.id, { type: layer.type });
+            const state = this.layerState.get(layer.id);
+            const output = effect.render(ctx, current, layer.params, state);
+            if (state.volatile) volatile = true;
+            if (output && output !== current) {
+              let next = output;
+              const blend = Math.max(0, BLEND_MODES.indexOf(layer.blend || 'normal'));
+              if (layer.mix < 1 || blend > 0) {
+                next = ctx.pass('layer-mix', MIX_SHADER, {
+                  input: output,
+                  textures: { uBase: current },
+                  uniforms: { uMix: layer.mix, uBlend: blend }
+                });
+                this.release(output);
+              }
+              if (current !== base && current !== kept) this.release(current);
+              current = next;
             }
-            if (current !== base && current !== kept) this.release(current);
-            current = next;
+          }
+          if (index === fixed - 1 && index >= start && !volatile && current !== base && current !== kept) {
+            if (kept) this.dropPrefix();
+            kept = current;
+            this.prefix = {
+              target: kept,
+              layers: layers.slice(0, fixed),
+              version: this.sourceVersion,
+              width: w,
+              height: h,
+              turns,
+              mirrored
+            };
           }
         }
-        if (index === fixed - 1 && index >= start && !volatile && current !== base && current !== kept) {
-          if (kept) this.dropPrefix();
-          kept = current;
-          this.prefix = {
-            target: kept,
-            layers: layers.slice(0, fixed),
-            version: this.sourceVersion,
-            width: w,
-            height: h,
-            turns,
-            mirrored
-          };
+      }
+
+      if (this.layerState.size > layers.length) {
+        const alive = new Set(layers.map(layer => layer.id));
+        this.layerState.forEach((state, id) => {
+          if (alive.has(id)) return;
+          effects[state.type]?.dispose?.(this.gl, state);
+          this.layerState.delete(id);
+        });
+      }
+
+      this.draw(this.program('blit', BLIT_SHADER), {
+        target: output,
+        width: w,
+        height: h,
+        uniforms: { uSplit: split, uStrength: Math.min(Math.max(strength, 0), 1), uResolution: [w, h] },
+        textures: { uInput: current, uOriginal: base }
+      });
+      if (current !== base && current !== kept) this.release(current);
+      if (kept) this.demip(kept);
+      if (this.held) this.demip(this.held.target);
+      const cleanupErrors = targets.cleanup([this.prefix?.target, this.held?.target]);
+      if (cleanupErrors.length) throw cleanupErrors[0];
+    } catch (error) {
+      const retained = new Set([this.prefix?.target, this.held?.target]);
+      if (current !== base && current !== kept && !retained.has(current)) {
+        try {
+          this.release(current);
+        } catch {
+          // Preserve the original render error while still attempting other target cleanup.
         }
       }
+      targets.cleanup(retained);
+      throw error;
     }
-
-    if (this.layerState.size > layers.length) {
-      const alive = new Set(layers.map(layer => layer.id));
-      this.layerState.forEach((state, id) => {
-        if (alive.has(id)) return;
-        effects[state.type]?.dispose?.(this.gl, state);
-        this.layerState.delete(id);
-      });
-    }
-
-    this.draw(this.program('blit', BLIT_SHADER), {
-      target: output,
-      width: w,
-      height: h,
-      uniforms: { uSplit: split, uStrength: Math.min(Math.max(strength, 0), 1), uResolution: [w, h] },
-      textures: { uInput: current, uOriginal: base }
-    });
-    if (current !== base && current !== kept) this.release(current);
-    if (kept) this.demip(kept);
-    if (this.held) this.demip(this.held.target);
-    owned.forEach(target => this.release(target));
   }
 
   dispose() {
