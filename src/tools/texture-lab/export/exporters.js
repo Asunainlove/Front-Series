@@ -1,7 +1,7 @@
 import { Engine } from '../engine/engine';
 import { EFFECTS } from '../effects';
 import { mediaFrame, primeImage } from '../media';
-import { videoSupport } from './videoSupport.js';
+import { VIDEO_EXPORT_CODECS, videoSupport } from './videoSupport.js';
 import { executeAbortableConversion } from './conversionRun.js';
 export { videoSupport };
 
@@ -69,7 +69,6 @@ const uploadSample = (engine, sample) => {
   return { rotation: sample.rotation || 0, flip: Boolean(sample.flip) };
 };
 
-const VIDEO_CODECS = { mp4: ['avc', 'hevc', 'av1', 'vp9'], webm: ['vp9', 'av1', 'vp8'] };
 const AUDIO_CODECS = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
 const FALLBACK_SIDES = [3840, 2560, 1920, 1280];
 
@@ -78,7 +77,7 @@ const outputFormat = (mb, format) =>
 
 async function pickVideoEncoding(mb, format, width, height, fps, quality) {
   const supported = outputFormat(mb, format).getSupportedVideoCodecs();
-  const codecs = VIDEO_CODECS[format === 'webm' ? 'webm' : 'mp4'].filter(codec => supported.includes(codec));
+  const codecs = VIDEO_EXPORT_CODECS[format === 'webm' ? 'webm' : 'mp4'].filter(codec => supported.includes(codec));
   const attempt = async (w, h) => {
     const bitrate = bitrateFor(quality, w, h, fps || 30, format);
     const codec = await mb
