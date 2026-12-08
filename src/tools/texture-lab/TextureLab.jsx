@@ -20,6 +20,7 @@ import {
   workSize
 } from './media';
 import { compactLayers, decodeLook, isStyleFile } from './share';
+import { createCanvasRecording } from './recording.js';
 import { GallerySearch, GalleryScroll } from './components/Gallery';
 import { EffectsGrid, LooksGrid } from './components/Library';
 import LayersPanel from './components/LayersPanel';
@@ -423,32 +424,44 @@ export default function TextureLab({ toolSelector }) {
       return;
     }
     const canvas = canvasRef.current;
-    if (!canvas?.captureStream || typeof MediaRecorder === 'undefined') {
-      toast.error('Recording is not available in this browser');
-      return;
-    }
-    const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find(item =>
-      MediaRecorder.isTypeSupported(item)
-    );
     const chunks = [];
-    const instance = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 12e6 });
-    instance.ondataavailable = event => event.data.size && chunks.push(event.data);
-    instance.onstop = () => {
-      recorder.current = null;
+    try {
+      const recordingSession = createCanvasRecording(canvas, {
+        onData: chunk => chunks.push(chunk),
+        onError: problem => {
+          if (recorder.current === recordingSession) recorder.current = null;
+          setRecording(false);
+          toast.error(problem?.message || 'Recording failed');
+        },
+        onStop: ({ mimeType }) => {
+          if (recorder.current === recordingSession) recorder.current = null;
+          setRecording(false);
+          if (!chunks.length) return;
+          const blob = new Blob(chunks, { type: mimeType });
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+          downloadBlob(blob, `camera-${stamp}.${mimeType.includes('mp4') ? 'mp4' : 'webm'}`);
+          toast.success('Recording saved');
+        }
+      });
+      recorder.current = recordingSession;
+      setRecording(true);
+    } catch (problem) {
       setRecording(false);
-      const blob = new Blob(chunks, { type: instance.mimeType });
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      downloadBlob(blob, `camera-${stamp}.${instance.mimeType.includes('mp4') ? 'mp4' : 'webm'}`);
-      toast.success('Recording saved');
-    };
-    instance.start(250);
-    recorder.current = instance;
-    setRecording(true);
+      toast.error(problem?.message || 'Recording is not available in this browser');
+    }
   }, []);
 
   useEffect(() => {
-    if (media?.kind !== 'camera' && recorder.current) recorder.current.stop();
+    if (media?.kind !== 'camera') recorder.current?.stop();
   }, [media]);
+
+  useEffect(
+    () => () => {
+      recorder.current?.dispose();
+      recorder.current = null;
+    },
+    []
+  );
 
   const addEffect = useCallback(
     type => {
