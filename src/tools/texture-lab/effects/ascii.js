@@ -340,6 +340,7 @@ export default {
       key: 'text',
       label: 'Custom set',
       type: 'text',
+      maxLength: 256,
       default: ' .:-=+*#%@',
       when: params => params.charset === 'custom'
     },

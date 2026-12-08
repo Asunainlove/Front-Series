@@ -4,42 +4,24 @@ import { LOOKS_BY_ID } from '../looks';
 import { SAMPLES } from '../media';
 import { decodeLook } from '../share';
 import { createLayer } from './useLayers';
+import { normalizeParamValue } from './paramValues.js';
 
 export const DEFAULT_LOOK = 'soft-type';
 
-const COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
-const isColor = value => typeof value === 'string' && COLOR.test(value);
 const has = (map, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(map, key);
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-const validParam = (param, value) => {
-  switch (param.type) {
-    case 'number':
-      return isNumber(value);
-    case 'boolean':
-      return typeof value === 'boolean';
-    case 'select':
-      return param.options.some(option => option.value === value);
-    case 'color':
-      return isColor(value);
-    case 'colors':
-      return Array.isArray(value) && value.length > 0 && value.every(isColor);
-    case 'text':
-      return typeof value === 'string';
-    default:
-      return false;
-  }
+const restoreParams = (effect, params) => {
+  if (!isObject(params)) return {};
+  return Object.fromEntries(
+    effect.params.flatMap(param => {
+      const value = normalizeParamValue(param, params[param.key]);
+      return value === undefined ? [] : [[param.key, value]];
+    })
+  );
 };
-
-const restoreParams = (effect, params) =>
-  isObject(params)
-    ? Object.fromEntries(
-        effect.params.filter(param => validParam(param, params[param.key])).map(param => [param.key, params[param.key]])
-      )
-    : {};
 
 export const restoreLayers = items =>
   (Array.isArray(items) ? items : [])

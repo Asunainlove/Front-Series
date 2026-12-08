@@ -61,7 +61,14 @@ export const Control = ({ param, value, onChange }) => {
         />
       );
     case 'text':
-      return <PreviewInput title={param.label} value={value ?? ''} onChange={next => onChange(param.key, next)} />;
+      return (
+        <PreviewInput
+          title={param.label}
+          value={value ?? ''}
+          maxLength={param.maxLength}
+          onChange={next => onChange(param.key, next)}
+        />
+      );
     default:
       return null;
   }

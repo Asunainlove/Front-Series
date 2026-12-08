@@ -7,7 +7,7 @@ import { EFFECTS, EFFECT_LIST } from './effects';
 import { LOOKS, LOOKS_BY_ID } from './looks';
 import { useLayers } from './state/useLayers';
 import { useThumbnails } from './state/useThumbnails';
-import { restoreState, restoredFile, trimFor } from './state/restore';
+import { restoreLayers, restoreState, restoredFile, trimFor } from './state/restore';
 import {
   SAMPLES,
   isMediaFile,
@@ -355,8 +355,8 @@ export default function TextureLab({ toolSelector }) {
   const importStyle = useCallback(
     async file => {
       const text = file.size > STYLE_LIMIT ? '' : await file.text().catch(() => '');
-      const look = decodeLook(text);
-      if (!look?.length) {
+      const look = restoreLayers(decodeLook(text));
+      if (!look.length) {
         toast.error('That file is not a Texture Lab style');
         return;
       }
@@ -543,8 +543,8 @@ export default function TextureLab({ toolSelector }) {
         return;
       }
       const text = event.clipboardData?.getData('text');
-      const look = text && decodeLook(text);
-      if (look) {
+      const look = text && restoreLayers(decodeLook(text));
+      if (look?.length) {
         event.preventDefault();
         replaceLayers(look);
         toast.success('Style pasted');
