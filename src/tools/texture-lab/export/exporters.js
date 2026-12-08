@@ -4,6 +4,7 @@ import { mediaFrame, primeImage } from '../media';
 import { VIDEO_EXPORT_CODECS, videoSupport } from './videoSupport.js';
 import { executeAbortableConversion } from './conversionRun.js';
 import { renderWithContext } from './renderGuard.js';
+import { bindAbortToInput } from './inputAbort.js';
 export { videoSupport };
 
 export const even = value => Math.max(2, Math.round(value / 2) * 2);
@@ -352,6 +353,7 @@ export async function renderGif({
   const gif = GIFEncoder();
   let sink = null;
   let input = null;
+  let detachInputAbort = () => {};
   let samples = null;
   try {
     if (media.kind === 'video') {
@@ -361,6 +363,7 @@ export async function renderGif({
         source: media.file ? new mb.BlobSource(media.file) : new mb.UrlSource(media.url),
         formats: mb.ALL_FORMATS
       });
+      detachInputAbort = bindAbortToInput(input, signal);
       const track = await input.getPrimaryVideoTrack();
       sink = new mb.VideoSampleSink(track);
     }
@@ -412,14 +415,18 @@ export async function renderGif({
     }
     flush();
     gif.finish();
-    return new Blob([gif.bytes()], { type: 'image/gif' });
+    return new Blob([gif.bytesView()], { type: 'image/gif' });
+  } catch (error) {
+    if (signal?.aborted) throw abortError();
+    throw error;
   } finally {
+    detachInputAbort();
+    input?.dispose?.();
     try {
       await samples?.return?.();
     } catch {
-      // Input disposal remains the final cleanup path if iterator shutdown fails.
+      // Input disposal above cancels outstanding source reads before iterator shutdown.
     }
     engine.dispose();
-    input?.dispose?.();
   }
 }
