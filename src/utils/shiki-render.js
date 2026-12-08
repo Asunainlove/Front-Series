@@ -5,7 +5,7 @@ import json from '@shikijs/langs/json';
 import jsx from '@shikijs/langs/jsx';
 import shellscript from '@shikijs/langs/shellscript';
 import tsx from '@shikijs/langs/tsx';
-import { reactBitsDarkTheme, reactBitsLightTheme } from './shiki-themes';
+import { reactBitsDarkTheme, reactBitsLightTheme } from './shiki-themes.js';
 
 const LANGUAGE_ALIASES = {
   js: 'jsx',

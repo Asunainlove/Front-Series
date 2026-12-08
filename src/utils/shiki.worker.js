@@ -1,4 +1,4 @@
-import { renderCode } from './shiki-render';
+import { renderCode } from './shiki-render.js';
 
 self.onmessage = async event => {
   const { id, code, language } = event.data || {};

@@ -54,6 +54,7 @@ jobs:
           npm run test:prop-docs
           npm run test:docs
           npm run test:code-injection
+          npm run test:shiki
           npm run test:shape-magic
           npm run test:boot
           npm run test:seo

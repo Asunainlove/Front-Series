@@ -5,7 +5,7 @@ let worker = null;
 let broken = typeof Worker === 'undefined';
 let count = 0;
 
-const direct = (code, language) => import('./shiki-render').then(module => module.renderCode(code, language));
+const direct = (code, language) => import('./shiki-render.js').then(module => module.renderCode(code, language));
 
 const fail = () => {
   broken = true;
@@ -42,7 +42,11 @@ const render = (code, language) => {
   return new Promise((resolve, reject) => {
     count += 1;
     waiting.set(count, { code, language, resolve, reject });
-    target.postMessage({ id: count, code, language });
+    try {
+      target.postMessage({ id: count, code, language });
+    } catch {
+      fail();
+    }
   });
 };
 

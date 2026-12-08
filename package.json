@@ -60,6 +60,7 @@
     "workspace:lan": "node workspace-service/server.js --lan",
     "test:workspace-service": "node --test workspace-service/*.test.js",
     "test:code-injection": "node --test src/components/code/injectPropsIntoCode.test.js",
+    "test:shiki": "node --test src/utils/shiki.test.js",
     "format:check": "prettier --check README.md README.en.md CONTRIBUTING.md CONTRIBUTING.zh-CN.md ARCHITECTURE.md CODE_OF_CONDUCT.md SUPPORT.md SECURITY.md CHANGELOG.md .github/ISSUE_TEMPLATE/1-bug-report.yml .github/ISSUE_TEMPLATE/2-feature-request.yml .github/ISSUE_TEMPLATE/config.yml .github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml .github/dependabot.yml scripts/check-doc-links.mjs scripts/check-doc-links.test.mjs",
     "docs:check": "node scripts/check-doc-links.mjs",
     "test:docs": "node --test scripts/check-doc-links.test.mjs",
