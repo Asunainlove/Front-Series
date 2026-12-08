@@ -308,7 +308,7 @@ export function useThumbnails(media, version, engineRef, first = 'looks') {
       buffers.forEach(buffer => gl.deleteBuffer(buffer));
       pending = {};
     };
-  }, [media, version, engineRef, store]);
+  }, [media, version, engineRef, first, store]);
 
   return { store, watch };
 }
