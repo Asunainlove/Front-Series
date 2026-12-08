@@ -1,5 +1,6 @@
 import { EFFECTS, blendFor, defaultParams } from './effects';
-import { decodeBase64Url, encodeBase64Url } from './base64Url.js';
+import { encodeBase64Url } from './base64Url.js';
+import { parseStylePayload } from './stylePayload.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -34,25 +35,8 @@ export const shareUrl = layers => {
 };
 
 export function decodeLook(text) {
-  const value = String(text || '').trim();
-  const match = value.match(/(?:style|look)=([\w-]+)/);
-  if (match) {
-    try {
-      const look = JSON.parse(decodeBase64Url(match[1]));
-      return validLayers(look.layers, look.v);
-    } catch {
-      return null;
-    }
-  }
-  if (value.startsWith('{')) {
-    try {
-      const look = JSON.parse(value);
-      return validLayers(look.layers, look.version);
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  const look = parseStylePayload(text);
+  return look ? validLayers(look.layers, look.v ?? look.version) : null;
 }
 
 export const readSharedLook = () => (window.location.hash ? decodeLook(window.location.hash) : null);
