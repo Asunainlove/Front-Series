@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
 import { Icon, Tip } from '../../background-studio/components/ui';
+import { moveTrimEnd, moveTrimStart } from './timelineRange.js';
 
-const MIN_SPAN = 0.2;
 const FRAME = 1 / 30;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -78,21 +78,19 @@ export default function LabTimeline({ media, playing, trim, onTrim, onTogglePlay
   };
 
   const setStart = value => {
-    const [, end] = trimRef.current;
-    const start = clamp(value, 0, end - MIN_SPAN);
-    trimRef.current = [start, end];
-    onTrim([start, end]);
-    player.setRange(start, end);
-    return start;
+    const next = moveTrimStart(value, trimRef.current, duration);
+    trimRef.current = next;
+    onTrim(next);
+    player.setRange(...next);
+    return next[0];
   };
 
   const setEnd = value => {
-    const [start] = trimRef.current;
-    const end = clamp(value, start + MIN_SPAN, duration);
-    trimRef.current = [start, end];
-    onTrim([start, end]);
-    player.setRange(start, end);
-    return end;
+    const next = moveTrimEnd(value, trimRef.current, duration);
+    trimRef.current = next;
+    onTrim(next);
+    player.setRange(...next);
+    return next[1];
   };
 
   const begin = (event, mode) => {
@@ -105,7 +103,7 @@ export default function LabTimeline({ media, playing, trim, onTrim, onTogglePlay
     try {
       target.setPointerCapture(pointerId);
     } catch {
-      target.releasePointerCapture?.(pointerId);
+      // Global pointer listeners below still provide dragging when capture is unavailable.
     }
     const wasPlaying = !player.paused;
     if (wasPlaying) player.pause();
@@ -122,11 +120,12 @@ export default function LabTimeline({ media, playing, trim, onTrim, onTogglePlay
       if (moveEvent.pointerId === pointerId) apply(moveEvent.clientX);
     };
     const finish = () => {
+      if (finishRef.current !== finish) return;
+      finishRef.current = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
       target.removeEventListener('lostpointercapture', finish);
-      finishRef.current = null;
       setActive(null);
       if (!wasPlaying) return;
       if (mode === 'end') player.seek(trimRef.current[0]);
