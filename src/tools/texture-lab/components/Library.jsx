@@ -1,4 +1,4 @@
-import { memo, startTransition, useEffect, useState } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import { CATEGORIES, EFFECT_LIST, EFFECTS } from '../effects';
 import { LOOK_GROUPS, LOOKS } from '../looks';
 
@@ -16,16 +16,11 @@ const Empty = ({ query, kind }) => (
 );
 
 const NONE = {};
+const NOOP_SUBSCRIBE = () => () => {};
+const getNone = () => NONE;
 
-const useThumbs = store => {
-  const [thumbs, setThumbs] = useState(() => store?.get() || NONE);
-  useEffect(() => {
-    if (!store) return undefined;
-    setThumbs(store.get());
-    return store.subscribe(() => startTransition(() => setThumbs(store.get())));
-  }, [store]);
-  return thumbs;
-};
+const useThumbs = store =>
+  useSyncExternalStore(store?.subscribe || NOOP_SUBSCRIBE, store?.get || getNone, store?.get || getNone);
 
 const Tile = memo(function Tile({ name, image, active, value, onPick, title, tileRef }) {
   return (

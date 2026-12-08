@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { EFFECT_LIST, EFFECTS, lookPrimary } from '../effects';
 import { LOOKS } from '../looks';
 import { createLayer } from './useLayers';
@@ -60,7 +60,7 @@ const idle =
       };
 
 export function useThumbnails(media, version, engineRef, first = 'looks') {
-  const [store] = useState(createThumbnailStore);
+  const store = useMemo(createThumbnailStore, [media]);
   const jobs = useRef(null);
   const view = useRef(null);
   const visible = useRef(new Set());
@@ -110,12 +110,6 @@ export function useThumbnails(media, version, engineRef, first = 'looks') {
     },
     []
   );
-
-  useEffect(() => {
-    // A new source invalidates every generated preview. Do not show thumbnails
-    // from the previous image/video while the new queue is rebuilding.
-    store.clear();
-  }, [media, store]);
 
   useEffect(() => {
     const engine = engineRef?.current;
