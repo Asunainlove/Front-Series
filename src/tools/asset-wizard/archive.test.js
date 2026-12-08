@@ -159,6 +159,42 @@ test('reads DEFLATE-compressed packages and checks ignored payload checksums', a
   await assert.rejects(readPackageDocument(damaged));
 });
 
+test('ZIP import rejects DEFLATE output larger than its declared uncompressed size', async () => {
+  const path = 'app/src/main.jsx';
+  const archive = zipSync({ 'project.json': strToU8(document), [path]: strToU8('x'.repeat(1_000_000)) }, { level: 9 });
+  const marker = strToU8(path);
+  const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+  let localOffset = -1;
+  let centralOffset = -1;
+
+  for (let offset = 0; offset + 46 + marker.length <= archive.length; offset++) {
+    if (
+      localOffset === -1 &&
+      view.getUint32(offset, true) === 0x04034b50 &&
+      view.getUint16(offset + 26, true) === marker.length &&
+      marker.every((byte, index) => archive[offset + 30 + index] === byte)
+    )
+      localOffset = offset;
+    if (
+      centralOffset === -1 &&
+      view.getUint32(offset, true) === 0x02014b50 &&
+      view.getUint16(offset + 28, true) === marker.length &&
+      marker.every((byte, index) => archive[offset + 46 + index] === byte)
+    )
+      centralOffset = offset;
+    if (localOffset !== -1 && centralOffset !== -1) break;
+  }
+
+  assert.notEqual(localOffset, -1);
+  assert.notEqual(centralOffset, -1);
+  assert.equal(view.getUint32(localOffset + 22, true), 1_000_000);
+  assert.equal(view.getUint32(centralOffset + 24, true), 1_000_000);
+
+  view.setUint32(localOffset + 22, 1, true);
+  view.setUint32(centralOffset + 24, 1, true);
+  await assert.rejects(readPackageDocument(archive), /ZIP 格式无效/);
+});
+
 test('ZIP import rejects a journal-only document that exceeds the combined asset limit', async () => {
   const journal = [
     { type: 'start', name: '容量边界', projectType: '作品集' },
