@@ -3,6 +3,7 @@ import { EFFECTS } from '../effects';
 import { mediaFrame, primeImage } from '../media';
 import { VIDEO_EXPORT_CODECS, videoSupport } from './videoSupport.js';
 import { executeAbortableConversion } from './conversionRun.js';
+import { renderWithContext } from './renderGuard.js';
 export { videoSupport };
 
 export const even = value => Math.max(2, Math.round(value / 2) * 2);
@@ -45,16 +46,18 @@ function exportEngine(width, height) {
 }
 
 const renderFrame = (engine, layers, media, width, height, time, orient = null, strength = 1) =>
-  engine.render(layers, EFFECTS, {
-    width,
-    height,
-    time,
-    frame: Math.round(time * 30),
-    mirror: Boolean(media.mirror),
-    rotation: orient?.rotation || 0,
-    flip: Boolean(orient?.flip),
-    strength
-  });
+  renderWithContext(engine, () =>
+    engine.render(layers, EFFECTS, {
+      width,
+      height,
+      time,
+      frame: Math.round(time * 30),
+      mirror: Boolean(media.mirror),
+      rotation: orient?.rotation || 0,
+      flip: Boolean(orient?.flip),
+      strength
+    })
+  );
 
 const uploadMedia = (engine, media) => {
   const frame = mediaFrame(media);

@@ -33,7 +33,7 @@
     "sounds:build": "node scripts/generateSounds.js",
     "sounds:check": "node scripts/generateSounds.js --check",
     "test:sounds": "node --test scripts/generateSounds.test.js",
-    "test:media": "node --test scripts/mediaPipeline.test.js src/tools/texture-lab/media.test.js src/tools/texture-lab/player.test.js src/tools/texture-lab/export/exporters.test.js src/tools/texture-lab/export/conversionRun.test.js src/tools/texture-lab/state/thumbnailStore.test.js src/tools/texture-lab/components/timelineRange.test.js src/tools/texture-lab/recording.test.js src/tools/texture-lab/base64Url.test.js",
+    "test:media": "node --test scripts/mediaPipeline.test.js src/tools/texture-lab/media.test.js src/tools/texture-lab/player.test.js src/tools/texture-lab/export/exporters.test.js src/tools/texture-lab/export/conversionRun.test.js src/tools/texture-lab/state/thumbnailStore.test.js src/tools/texture-lab/components/timelineRange.test.js src/tools/texture-lab/recording.test.js src/tools/texture-lab/base64Url.test.js src/tools/texture-lab/export/renderGuard.test.js",
     "test:session": "node --test src/tools/session.test.js",
     "registry:dev": "node ./scripts/watchRegistry.js",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
