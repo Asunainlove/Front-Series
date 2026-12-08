@@ -78,7 +78,6 @@ const catalogue = [
     excludes: [/^ExportDialog-/],
     async beforeLoad(page) {
       await page.addInitScript(() => {
-        localStorage.setItem('rb-pro-november-2026-release-seen', 'true');
         Object.defineProperty(window, 'VideoDecoder', { configurable: true, value: undefined });
       });
     },
@@ -134,7 +133,11 @@ async function checkRoute(page, origin, site, scenario) {
   await page.route('**/*', route =>
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   );
-  await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
+  await page.addInitScript(() => {
+    // Keep the unrelated, delayed release announcement from intercepting route interactions.
+    localStorage.setItem('rb-pro-november-2026-release-seen', 'true');
+    performance.setResourceTimingBufferSize(2000);
+  });
   await scenario.beforeLoad?.(page);
   await page.goto(origin + scenario.route, { waitUntil: 'domcontentloaded' });
   // The static catalogue already contains real headings. Wait for the mounted app and its initial imports, not a sleep.
