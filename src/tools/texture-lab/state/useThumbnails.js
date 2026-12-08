@@ -3,6 +3,7 @@ import { EFFECT_LIST, EFFECTS, lookPrimary } from '../effects';
 import { LOOKS } from '../looks';
 import { createLayer } from './useLayers';
 import { mediaFrame } from '../media';
+import { createThumbnailStore } from './thumbnailStore.js';
 
 const THUMB_WIDTH = 320;
 const THUMB_HEIGHT = 220;
@@ -47,23 +48,6 @@ const effectJobs = () =>
     layers: [createLayer(effect.id, { params: effect.preview?.params })]
   }));
 
-const createStore = () => {
-  const listeners = new Set();
-  const store = {
-    map: {},
-    get: () => store.map,
-    subscribe: listener => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    merge: batch => {
-      store.map = { ...store.map, ...batch };
-      listeners.forEach(listener => listener());
-    }
-  };
-  return store;
-};
-
 const idle =
   typeof window !== 'undefined' && window.requestIdleCallback
     ? callback => {
@@ -76,7 +60,7 @@ const idle =
       };
 
 export function useThumbnails(media, version, engineRef, first = 'looks') {
-  const [store] = useState(createStore);
+  const [store] = useState(createThumbnailStore);
   const jobs = useRef(null);
   const view = useRef(null);
   const visible = useRef(new Set());
@@ -126,6 +110,12 @@ export function useThumbnails(media, version, engineRef, first = 'looks') {
     },
     []
   );
+
+  useEffect(() => {
+    // A new source invalidates every generated preview. Do not show thumbnails
+    // from the previous image/video while the new queue is rebuilding.
+    store.clear();
+  }, [media, store]);
 
   useEffect(() => {
     const engine = engineRef?.current;
